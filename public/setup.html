@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clan USA - Admin Setup</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #101827;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .panel {
+      width: 100%;
+      max-width: 420px;
+      padding: 30px;
+      background: #1d293b;
+      border-radius: 14px;
+    }
+    h2 { margin-top: 0; }
+    p { color: #bdc8d8; font-size: 14px; line-height: 1.5; }
+    label { display: block; margin-top: 18px; font-size: 14px; }
+    input {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px;
+      border: 1px solid #526176;
+      border-radius: 7px;
+      background: #101827;
+      color: white;
+    }
+    button {
+      width: 100%;
+      margin-top: 24px;
+      padding: 14px;
+      border: 0;
+      border-radius: 7px;
+      background: #2878e5;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #result { margin-top: 18px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <h2>CLAN USA</h2>
+    <p>Initial Super Admin Setup</p>
+
+    <form id="setupForm">
+      <label>Setup Secret</label>
+      <input id="secret" type="password" required autocomplete="off">
+
+      <label>Password Super Admin</label>
+      <input id="password" type="password" minlength="12"
+        maxlength="128" required autocomplete="new-password">
+
+      <label>Konfirmasi Password</label>
+      <input id="confirm" type="password" minlength="12"
+        maxlength="128" required autocomplete="new-password">
+
+      <button type="submit">BUAT AKUN ADMINUSA</button>
+    </form>
+
+    <p id="result" role="status"></p>
+  </main>
+
+  <script>
+    const form = document.getElementById("setupForm");
+    const result = document.getElementById("result");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const secret = document.getElementById("secret").value;
+      const password = document.getElementById("password").value;
+      const confirm = document.getElementById("confirm").value;
+
+      if (password !== confirm) {
+        result.textContent = "Konfirmasi password tidak cocok.";
+        return;
+      }
+
+      result.textContent = "Sedang membuat akun...";
+
+      try {
+        const response = await fetch("/api/setup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            setupSecret: secret,
+            password
+          })
+        });
+
+        const data = await response.json();
+       result.textContent = JSON.stringify(data, null, 2);
+
+        if (data.success) {
+          form.reset();
+          result.textContent =
+            "Akun ADMINUSA berhasil dibuat. Silakan lanjut ke halaman login.";
+        }
+      } catch {
+        result.textContent = "Tidak dapat menghubungi server.";
+      }
+    });
+  </script>
+</body>
+</html>

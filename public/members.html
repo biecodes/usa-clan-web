@@ -1,0 +1,758 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Anggota - CLAN USA</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b1120;
+      color: #e5e7eb;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    h1 { font-size: 26px; }
+
+    h2 { margin-bottom: 8px; }
+
+    .subtitle {
+      color: #94a3b8;
+      margin-top: 7px;
+    }
+
+    button, .back {
+      background: #2563eb;
+      color: white;
+      border: 0;
+      padding: 11px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .back { background: #334155; }
+
+    .panel {
+      background: #111c30;
+      border: 1px solid #263449;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 25px;
+    }
+
+    .stats {
+      color: #94a3b8;
+      margin-bottom: 18px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 9px;
+      font-weight: bold;
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #0b1120;
+      color: #e5e7eb;
+    }
+
+    input[type="file"] {
+      display: block;
+      margin-top: 10px;
+      max-width: 100%;
+    }
+
+    small {
+      display: block;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-top: 12px;
+    }
+
+    .options label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: normal;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #cancelEdit {
+      background: #475569;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 14px;
+      border-bottom: 1px solid #263449;
+    }
+
+    th {
+      color: #94a3b8;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    td button {
+      margin: 3px;
+    }
+
+    .empty {
+      text-align: center;
+      color: #94a3b8;
+      padding: 35px;
+    }
+
+    #message, #formMessage {
+      margin-top: 15px;
+      color: #fbbf24;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 650px) {
+      body { padding: 15px; }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+  <header>
+    <div>
+      <h1>Manajemen Anggota</h1>
+      <p class="subtitle">Kelola data anggota CLAN USA</p>
+    </div>
+    <a href="/dashboard.html" class="back">← Dashboard</a>
+  </header>
+
+  <section class="panel">
+    <h2 id="formTitle">Tambah Anggota</h2>
+    <p class="subtitle">Masukkan identitas anggota CLAN USA.</p>
+
+    <form id="memberForm">
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nick Game</label>
+          <input type="text" name="game_nick" required>
+        </div>
+
+        <div class="form-group">
+          <label>Nama Lengkap</label>
+          <input type="text" name="full_name" required>
+        </div>
+
+        <div class="form-group">
+          <label>UID</label>
+          <input type="text" name="uid" required>
+        </div>
+
+        <div class="form-group">
+          <label>Status Anggota</label>
+          <select name="status">
+            <option value="Aktif">Aktif</option>
+            <option value="Tidak Aktif">Tidak Aktif</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Name Card Anggota</label>
+        <input
+          type="file"
+          name="photo"
+          accept="image/jpeg,image/png,image/webp"
+          required
+        >
+        <small id="photoHelp">
+          JPG, PNG, atau WEBP. Maksimal 5 MB.
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label>Kategori Anggota</label>
+        <div class="options">
+          <label><input type="checkbox" name="categories" value="Management"> Management</label>
+          <label><input type="checkbox" name="categories" value="Compe"> Compe</label>
+          <label><input type="checkbox" name="categories" value="Casual"> Casual</label>
+          <label><input type="checkbox" name="categories" value="Detonation"> Detonation</label>
+          <label><input type="checkbox" name="categories" value="Operations"> Operations</label>
+        </div>
+      </div>
+
+      <div class="form-group" id="managementRoleBox" hidden>
+        <label>Jabatan Management (Pilih satu)</label>
+        <select name="management_role" id="managementRole">
+          <option value="">Pilih Jabatan</option>
+          <option>Founder</option>
+          <option>Co-Founder</option>
+          <option>General  Manager</option>
+          <option>Casual Division Manager</option>
+          <option>Admin Compe</option>
+          <option>Notulen</option>
+          <option>Coach</option>
+          <option>Analyst</option>
+          <option>Business & Finance Manager</option>
+          <option>Broadcast & Production Manager</option>
+          <option>League Operation</option>
+          <option>Server Operations Manager</option>
+          <option>Public Relation</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="compeRoleBox" hidden>
+        <label>Role Compe</label>
+        <div class="options">
+          <label><input type="checkbox" name="compe_roles" value="Assault"> Assault</label>
+          <label><input type="checkbox" name="compe_roles" value="Recon"> Recon</label>
+          <label><input type="checkbox" name="compe_roles" value="Medic / Support"> Medic / Support</label>
+          <label><input type="checkbox" name="compe_roles" value="Engineer"> Engineer</label>
+          <label><input type="checkbox" name="compe_roles" value="All Role"> All Role</label>
+        </div>
+      </div>
+
+      <div class="form-group" id="casualRoleBox" hidden>
+        <label>Role Casual</label>
+        <div class="options">
+          <label><input type="checkbox" name="casual_roles" value="Assault"> Assault</label>
+          <label><input type="checkbox" name="casual_roles" value="Recon"> Recon</label>
+          <label><input type="checkbox" name="casual_roles" value="Medic / Support"> Medic / Support</label>
+          <label><input type="checkbox" name="casual_roles" value="Engineer"> Engineer</label>
+          <label><input type="checkbox" name="casual_roles" value="All Role"> All Role</label>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" id="submitButton">Simpan Anggota</button>
+        <button type="button" id="cancelEdit" hidden>Batal Edit</button>
+      </div>
+
+      <p id="formMessage"></p>
+    </form>
+  </section>
+
+  <section class="panel">
+    <p class="stats" id="total">Memuat data anggota...</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Nick Game</th>
+            <th>Nama</th>
+            <th>UID</th>
+            <th>Kategori</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+
+        <tbody id="memberList">
+          <tr>
+            <td colspan="6" class="empty">Memuat data...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p id="message"></p>
+  </section>
+
+</div>
+
+<script>
+  let membersData = [];
+  let editingMemberId = null;
+async function checkMemberAccess() {
+  try {
+    const response = await fetch("/api/me");
+
+    if (!response.ok) {
+      window.location.href = "/login.html";
+      return false;
+    }
+
+    const data = await response.json();
+
+    if (!data.success || !data.admin) {
+      window.location.href = "/login.html";
+      return false;
+    }
+
+    return true;
+
+  } catch {
+    window.location.href = "/login.html";
+    return false;
+  }
+}
+  const form = document.getElementById("memberForm");
+  const photoInput = form.querySelector('[name="photo"]');
+  const formMessage = document.getElementById("formMessage");
+  const submitButton = document.getElementById("submitButton");
+  const cancelButton = document.getElementById("cancelEdit");
+
+  const categoryInputs = document.querySelectorAll(
+    'input[name="categories"]'
+  );
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+  }
+
+  async function loadMembers() {
+    const list = document.getElementById("memberList");
+    const total = document.getElementById("total");
+    const message = document.getElementById("message");
+
+    try {
+      const response = await fetch("/api/admin/members");
+      const data = await response.json();
+
+      if (response.status === 401) {
+        window.location.href = "/login.html";
+        return;
+      }
+
+      if (!data.success) {
+        throw new Error(data.message || "Gagal mengambil data");
+      }
+
+      membersData = data.members;
+      total.textContent = `Total anggota: ${data.total}`;
+      message.textContent = "";
+
+      if (membersData.length === 0) {
+        list.innerHTML = `
+          <tr>
+            <td colspan="6" class="empty">
+              Belum ada anggota terdaftar.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      list.innerHTML = membersData.map(member => `
+        <tr>
+          <td>${escapeHTML(member.game_nick)}</td>
+          <td>${escapeHTML(member.full_name)}</td>
+          <td>${escapeHTML(member.uid)}</td>
+          <td>${member.categories.map(escapeHTML).join(", ")}</td>
+          <td>${escapeHTML(member.status)}</td>
+          <td>
+            <button
+              type="button"
+              onclick="editMember(${Number(member.id)})"
+              style="background:#2563eb;"
+            >Edit</button>
+
+            <button
+              type="button"
+              onclick="deleteMember(${Number(member.id)})"
+              style="background:#dc2626;"
+            >Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+
+    } catch (error) {
+      message.textContent = error.message;
+      list.innerHTML = `
+        <tr>
+          <td colspan="6" class="empty">
+            Gagal memuat data anggota.
+          </td>
+        </tr>
+      `;
+    }
+  }
+
+  function updateRoleFields() {
+    const selected = [...categoryInputs]
+      .filter(input => input.checked)
+      .map(input => input.value);
+
+    document.getElementById("managementRoleBox").hidden =
+      !selected.includes("Management");
+
+    document.getElementById("compeRoleBox").hidden =
+      !selected.includes("Compe");
+
+    document.getElementById("casualRoleBox").hidden =
+      !selected.includes("Casual");
+
+    if (!selected.includes("Management")) {
+      document.getElementById("managementRole").value = "";
+    }
+
+    if (!selected.includes("Compe")) {
+      document.querySelectorAll('input[name="compe_roles"]')
+        .forEach(input => input.checked = false);
+    }
+
+    if (!selected.includes("Casual")) {
+      document.querySelectorAll('input[name="casual_roles"]')
+        .forEach(input => input.checked = false);
+    }
+  }
+
+  categoryInputs.forEach(input => {
+    input.addEventListener("change", updateRoleFields);
+  });
+
+  function setupAllRole(groupName) {
+    const inputs = [...document.querySelectorAll(
+      `input[name="${groupName}"]`
+    )];
+
+    const allRole = inputs.find(input => input.value === "All Role");
+
+    allRole.addEventListener("change", () => {
+      if (allRole.checked) {
+        inputs.forEach(input => {
+          if (input !== allRole) input.checked = false;
+        });
+      }
+    });
+
+    inputs.forEach(input => {
+      if (input.value !== "All Role") {
+        input.addEventListener("change", () => {
+          if (input.checked) allRole.checked = false;
+        });
+      }
+    });
+  }
+
+  setupAllRole("compe_roles");
+  setupAllRole("casual_roles");
+
+  function editMember(memberId) {
+    const member = membersData.find(
+      item => Number(item.id) === Number(memberId)
+    );
+
+    if (!member) {
+      alert("Data anggota tidak ditemukan.");
+      return;
+    }
+
+    editingMemberId = memberId;
+
+    form.querySelector('[name="game_nick"]').value = member.game_nick;
+    form.querySelector('[name="full_name"]').value = member.full_name;
+    form.querySelector('[name="uid"]').value = member.uid;
+    form.querySelector('[name="status"]').value = member.status;
+
+    categoryInputs.forEach(input => {
+      input.checked = member.categories.includes(input.value);
+    });
+
+    updateRoleFields();
+
+    document.getElementById("managementRole").value =
+      member.managementRoles?.[0] || "";
+
+    document.querySelectorAll('input[name="compe_roles"]').forEach(input => {
+      input.checked = (member.gameRoles || []).some(
+        role => role.category === "Compe" && role.role === input.value
+      );
+    });
+
+    document.querySelectorAll('input[name="casual_roles"]').forEach(input => {
+      input.checked = (member.gameRoles || []).some(
+        role => role.category === "Casual" && role.role === input.value
+      );
+    });
+
+    photoInput.required = false;
+
+    document.getElementById("formTitle").textContent = "Edit Anggota";
+    submitButton.textContent = "Simpan Perubahan";
+    cancelButton.hidden = false;
+
+    document.getElementById("photoHelp").textContent =
+      "Kosongkan jika ingin tetap menggunakan Name Card lama.";
+
+    formMessage.textContent =
+      "Sedang mengedit anggota: " + member.game_nick;
+
+    form.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function resetEditMode() {
+    editingMemberId = null;
+    form.reset();
+
+    photoInput.required = true;
+
+    document.getElementById("formTitle").textContent = "Tambah Anggota";
+    submitButton.textContent = "Simpan Anggota";
+    cancelButton.hidden = true;
+
+    document.getElementById("photoHelp").textContent =
+      "JPG, PNG, atau WEBP. Maksimal 5 MB.";
+
+    formMessage.textContent = "";
+
+    updateRoleFields();
+  }
+
+  cancelButton.addEventListener("click", resetEditMode);
+
+  async function uploadPhoto(file) {
+    const uploadData = new FormData();
+    uploadData.append("photo", file);
+
+    const response = await fetch("/api/admin/upload-photo", {
+      method: "POST",
+      body: uploadData
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Gagal mengunggah Name Card.");
+    }
+
+    if (!result.photoKey) {
+      throw new Error("Server tidak mengembalikan kunci foto.");
+    }
+
+    return result.photoKey;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    try {
+      const gameNick = form.querySelector('[name="game_nick"]').value.trim();
+      const fullName = form.querySelector('[name="full_name"]').value.trim();
+      const uid = form.querySelector('[name="uid"]').value.trim();
+      const status = form.querySelector('[name="status"]').value;
+
+      const categories = [...categoryInputs]
+        .filter(input => input.checked)
+        .map(input => input.value);
+
+      const managementRole =
+        document.getElementById("managementRole").value;
+
+      const compeRoles = [...document.querySelectorAll(
+        'input[name="compe_roles"]:checked'
+      )].map(input => input.value);
+
+      const casualRoles = [...document.querySelectorAll(
+        'input[name="casual_roles"]:checked'
+      )].map(input => input.value);
+
+      if (!categories.length) {
+        throw new Error("Pilih minimal satu kategori anggota.");
+      }
+
+      if (categories.includes("Management") && !managementRole) {
+        throw new Error("Pilih jabatan Management.");
+      }
+
+      if (categories.includes("Compe") && !compeRoles.length) {
+        throw new Error("Pilih minimal satu role Compe.");
+      }
+
+      if (categories.includes("Casual") && !casualRoles.length) {
+        throw new Error("Pilih minimal satu role Casual.");
+      }
+
+      const file = photoInput.files[0];
+      let photoKey = "";
+
+      if (file) {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error("Ukuran Name Card maksimal 5 MB.");
+        }
+
+        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          throw new Error("Format foto harus JPG, PNG, atau WEBP.");
+        }
+
+        formMessage.textContent = "Mengunggah Name Card...";
+        photoKey = await uploadPhoto(file);
+      } else if (!editingMemberId) {
+        throw new Error("Name Card wajib diunggah.");
+      }
+
+      const payload = {
+        game_nick: gameNick,
+        full_name: fullName,
+        uid: uid,
+        status: status,
+        photo_url: photoKey,
+        categories: categories,
+        management_role: managementRole,
+        compe_roles: compeRoles,
+        casual_roles: casualRoles
+      };
+
+      formMessage.textContent = editingMemberId
+        ? "Menyimpan perubahan..."
+        : "Menyimpan anggota...";
+
+      const response = await fetch(
+        editingMemberId
+          ? `/api/admin/members/${editingMemberId}`
+          : "/api/admin/members",
+        {
+          method: editingMemberId ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Gagal menyimpan data anggota.");
+      }
+
+      alert(result.message || "Data anggota berhasil disimpan.");
+
+      resetEditMode();
+      await loadMembers();
+
+    } catch (error) {
+      formMessage.textContent = error.message;
+    }
+  });
+
+  async function deleteMember(memberId) {
+    const member = membersData.find(
+      item => Number(item.id) === Number(memberId)
+    );
+
+    const confirmed = confirm(
+      `Yakin ingin menghapus ${member?.game_nick || "anggota ini"}?\nData dan Name Card akan ikut dihapus permanen.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `/api/admin/members/${memberId}`,
+        { method: "DELETE" }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Gagal menghapus anggota.");
+      }
+
+      alert(result.message);
+      await loadMembers();
+
+      if (Number(editingMemberId) === Number(memberId)) {
+        resetEditMode();
+      }
+
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+
+ (async function initializeMembers() {
+  const authenticated = await checkMemberAccess();
+
+  if (!authenticated) return;
+
+  await loadMembers();
+})();
+</script>
+
+</body>
+</html>

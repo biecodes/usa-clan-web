@@ -1,0 +1,823 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLAN USA - Jadwal</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #101827;
+      color: #fff;
+    }
+
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    aside {
+      width: 250px;
+      flex-shrink: 0;
+      padding: 25px 18px;
+      background: #172235;
+      border-right: 1px solid #29384d;
+    }
+
+    .brand {
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #91a2b9;
+      font-size: 12px;
+      margin-bottom: 35px;
+    }
+
+    .menu-title {
+      color: #8293aa;
+      font-size: 11px;
+      margin: 22px 10px 10px;
+      text-transform: uppercase;
+    }
+
+    .menu a {
+      display: block;
+      padding: 12px;
+      margin: 5px 0;
+      color: #cbd5e1;
+      text-decoration: none;
+      border-radius: 7px;
+      font-size: 14px;
+    }
+
+    .menu a.active,
+    .menu a:hover {
+      background: #2878e5;
+      color: white;
+    }
+
+    main {
+      flex: 1;
+      min-width: 0;
+      padding: 30px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    h1 { margin: 0; font-size: 25px; }
+
+    .welcome {
+      color: #91a2b9;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    .admin {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #1d293b;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    button {
+      padding: 11px 16px;
+      background: #2878e5;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    button:hover { opacity: .85; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .logout { background: #d94343; }
+
+    .content {
+      margin-bottom: 22px;
+      padding: 24px;
+      background: #1d293b;
+      border: 1px solid #29384d;
+      border-radius: 12px;
+    }
+
+    .content h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+   
+   input, select, textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #3b4b63;
+  border-radius: 7px;
+  background: #172235;
+  color: white;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 1px solid #2878e5;
+    }
+
+    .form-actions {
+      margin-top: 18px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .message {
+      font-size: 13px;
+      margin-top: 14px;
+      color: #91a2b9;
+    }
+
+    .error { color: #fca5a5; }
+    .success { color: #86efac; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+
+    th, td {
+      padding: 13px 12px;
+      text-align: left;
+      border-bottom: 1px solid #29384d;
+      font-size: 13px;
+    }
+
+    th {
+      color: #91a2b9;
+      font-weight: normal;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      background: #164e3b;
+      color: #86efac;
+    }
+
+    .empty {
+      text-align: center;
+      color: #91a2b9;
+      padding: 25px;
+    }
+
+    @media (max-width: 850px) {
+      .layout { display: block; }
+      aside { width: 100%; padding: 18px; }
+      .menu { display: flex; flex-wrap: wrap; gap: 4px; }
+      .menu-title { width: 100%; }
+      main { padding: 20px; }
+    }
+
+    @media (max-width: 600px) {
+      header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .admin { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="layout">
+
+  <aside>
+    <div class="brand">CLAN USA</div>
+    <div class="subtitle">SUPER ADMIN PANEL</div>
+
+    <nav class="menu">
+      <div class="menu-title">Main Menu</div>
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/members.html">Anggota</a>
+      <a href="#" class="active">Jadwal</a>
+      <a href="#" onclick="alert('Modul Berita belum tersedia'); return false;">Berita</a>
+
+      <div class="menu-title">System</div>
+      <a href="#" onclick="alert('Modul Pengaturan belum tersedia'); return false;">Pengaturan</a>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1>Jadwal Pertandingan</h1>
+        <div class="welcome">
+          Kelola jadwal pertandingan CLAN USA.
+        </div>
+      </div>
+
+      <div class="admin">
+        <span>Super Admin: <strong id="adminUsername">Memeriksa...</strong></span>
+        <button class="logout" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <section class="content">
+      <h2>Tambah Jadwal</h2>
+
+      <form id="scheduleForm">
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="opponent">Nama Lawan</label>
+            <input
+              type="text"
+              id="opponent"
+              maxlength="100"
+              placeholder="Contoh: TEAM ABC"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="matchType">Jenis Pertandingan</label>
+           <select id="matchType" required>
+             <option value="Scrim Luar">Scrim Luar</option>
+             <option value="Scrim Internal">Scrim Internal</option>
+             <option value="Tournament">Tournament</option>
+            </select>
+          </div>
+
+<div class="field full">
+  <label for="opponentLogo">Logo Tim Lawan</label>
+  <input
+    type="file"
+    id="opponentLogo"
+    accept="image/jpeg,image/png,image/webp"
+  >
+
+  <div id="logoPreviewContainer" style="display:none; margin-top:10px;">
+    <img
+      id="logoPreview"
+      alt="Preview logo lawan"
+      style="
+        width:100px;
+        height:100px;
+        object-fit:contain;
+        background:#172235;
+        border:1px solid #3b4b63;
+        border-radius:8px;
+        padding:8px;
+      "
+    >
+    <div style="font-size:12px;color:#91a2b9;margin-top:6px;">
+      Preview logo lawan
+    </div>
+  </div>
+
+  <small style="color:#91a2b9;">
+    Format JPG, PNG, WEBP. Maksimal 5 MB.
+  </small>
+</div>
+
+          <div class="field full">
+            <label for="scheduledAt">Tanggal dan Jam</label>
+            <input type="datetime-local" id="scheduledAt" required>
+          </div>
+
+          <div class="field full">
+            <label for="notes">Catatan</label>
+            <textarea
+              id="notes"
+              placeholder="Contoh: BO3, map pertama..."
+            ></textarea>
+          </div>
+
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="saveBtn">Simpan Jadwal</button>
+        </div>
+
+        <div class="message" id="formMessage"></div>
+      </form>
+    </section>
+
+    <section class="content">
+      <h2>Daftar Jadwal</h2>
+
+      <div class="table-wrap">
+        <table>
+         <thead>
+            <tr>
+             <th>Tanggal</th>
+             <th>Lawan</th>
+             <th>Jenis</th>
+             <th>Status</th>
+             <th>Aksi</th>
+             </tr>
+        </thead>
+          <tbody id="scheduleList">
+            <tr>
+              <td colspan="5" class="empty">Memuat jadwal...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="message" id="listMessage"></div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  async function checkLogin() {
+    try {
+      const response = await fetch("/api/me");
+
+      if (!response.ok) {
+        window.location.href = "/login.html";
+        return false;
+      }
+
+      const data = await response.json();
+
+     if (!data.success || !data.admin) {
+  window.location.href = "/login.html";
+  return false;
+}
+
+if (data.admin.role !== "super_admin") {
+  window.location.href = "/dashboard.html";
+  return false;
+}
+
+      document.getElementById("adminUsername").textContent =
+        data.admin.username;
+
+      return true;
+
+    } catch {
+      window.location.href = "/login.html";
+      return false;
+    }
+  }
+
+  function formatDate(dateString) {
+    return new Date(dateString).toLocaleString("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+  }
+
+  // Preview logo lawan sebelum diunggah
+  document.getElementById("opponentLogo").addEventListener(
+    "change",
+    function () {
+      const file = this.files[0];
+      const previewContainer = document.getElementById("logoPreviewContainer");
+      const preview = document.getElementById("logoPreview");
+
+      if (!file) {
+        previewContainer.style.display = "none";
+        preview.removeAttribute("src");
+        return;
+      }
+
+      const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ];
+
+      if (!allowedTypes.includes(file.type)) {
+        alert("Format logo harus JPG, PNG, atau WEBP.");
+        this.value = "";
+        previewContainer.style.display = "none";
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert("Ukuran logo maksimal 5 MB.");
+        this.value = "";
+        previewContainer.style.display = "none";
+        return;
+      }
+
+      preview.src = URL.createObjectURL(file);
+      previewContainer.style.display = "block";
+    }
+  );
+
+let editingMatchId = null;
+
+
+function editSchedule(match) {
+  editingMatchId = match.id;
+
+  document.getElementById("opponent").value = match.opponent;
+  document.getElementById("matchType").value = match.match_type;
+
+  const date = new Date(match.scheduled_at);
+  const localDate = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60000
+  );
+
+  document.getElementById("scheduledAt").value =
+    localDate.toISOString().slice(0, 16);
+
+  document.getElementById("notes").value = match.notes || "";
+
+  // Kosongkan pilihan file baru
+  document.getElementById("opponentLogo").value = "";
+
+  // Tampilkan logo lama jika tersedia
+  const previewContainer = document.getElementById("logoPreviewContainer");
+  const preview = document.getElementById("logoPreview");
+
+  if (match.opponent_logo) {
+    preview.src = `/media/${encodeURIComponent(match.opponent_logo)}`;
+    previewContainer.style.display = "block";
+  } else {
+    preview.removeAttribute("src");
+    previewContainer.style.display = "none";
+  }
+
+  document.getElementById("saveBtn").textContent = "Perbarui Jadwal";
+  document.getElementById("formMessage").textContent =
+    "Mode edit: silakan ubah data jadwal.";
+
+  document.getElementById("scheduleForm").scrollIntoView({
+    behavior: "smooth"
+  });
+}
+
+
+// FUNGSI HAPUS JADWAL
+async function deleteSchedule(matchId) {
+  const confirmed = confirm(
+    "Yakin ingin menghapus jadwal pertandingan ini?"
+  );
+
+  if (!confirmed) return;
+
+  const message = document.getElementById("listMessage");
+  message.className = "message";
+  message.textContent = "Menghapus jadwal...";
+
+  try {
+    const response = await fetch(
+      `/api/admin/matches/${matchId}`,
+      { method: "DELETE" }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Gagal menghapus jadwal.");
+    }
+
+    message.className = "message success";
+    message.textContent = "Jadwal berhasil dihapus.";
+
+    await loadSchedules();
+
+  } catch (error) {
+    message.className = "message error";
+    message.textContent = error.message;
+  }
+}
+
+async function loadSchedules() {
+    const list = document.getElementById("scheduleList");
+    const message = document.getElementById("listMessage");
+
+    list.innerHTML =
+      '<tr><td colspan="5" class="empty">Memuat jadwal...</td></tr>';
+
+    try {
+      const response = await fetch("/api/admin/matches");
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Gagal mengambil jadwal.");
+      }
+
+      const matches = data.matches || [];
+
+      if (matches.length === 0) {
+        list.innerHTML =
+          '<tr><td colspan="5" class="empty">Belum ada jadwal pertandingan.</td></tr>';
+        message.textContent = "Total jadwal: 0";
+        return;
+      }
+
+      list.innerHTML = "";
+
+      matches.forEach(match => {
+        const row = document.createElement("tr");
+
+        const dateCell = document.createElement("td");
+        dateCell.textContent = formatDate(match.scheduled_at);
+
+        
+const opponentCell = document.createElement("td");
+
+if (match.opponent_logo) {
+  const logo = document.createElement("img");
+  logo.src = `/media/${encodeURIComponent(match.opponent_logo)}`;
+  logo.alt = "Logo " + match.opponent;
+  logo.style.width = "35px";
+  logo.style.height = "35px";
+  logo.style.objectFit = "contain";
+  logo.style.verticalAlign = "middle";
+  logo.style.marginRight = "10px";
+  logo.style.background = "#172235";
+  logo.style.borderRadius = "5px";
+
+  opponentCell.appendChild(logo);
+}
+
+const opponentName = document.createElement("span");
+opponentName.textContent = match.opponent;
+opponentCell.appendChild(opponentName);
+
+
+        const typeCell = document.createElement("td");
+        typeCell.textContent = match.match_type;
+
+        const statusCell = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "status";
+        badge.textContent = match.status;
+        statusCell.appendChild(badge);
+
+        const actionCell = document.createElement("td");
+
+const editBtn = document.createElement("button");
+editBtn.textContent = "Edit";
+editBtn.style.marginRight = "6px";
+editBtn.addEventListener("click", () => editSchedule(match));
+
+const resultBtn = document.createElement("button");
+resultBtn.textContent = "Isi Hasil";
+resultBtn.style.background = "#23865b";
+resultBtn.style.marginRight = "6px";
+
+resultBtn.addEventListener("click", () => enterMatchResult(match));
+
+const deleteBtn = document.createElement("button");
+deleteBtn.textContent = "Hapus";
+deleteBtn.style.background = "#d94343";
+deleteBtn.addEventListener("click", () => deleteSchedule(match.id));
+
+if (match.status === "Upcoming") {
+  actionCell.append(editBtn, resultBtn, deleteBtn);
+} else {
+  actionCell.append(deleteBtn);
+}
+
+row.append(dateCell, opponentCell, typeCell, statusCell, actionCell);
+list.appendChild(row);
+      });
+
+      message.textContent = "Total jadwal: " + matches.length;
+
+    } catch (error) {
+      list.innerHTML =
+        '<tr><td colspan="5" class="empty">Gagal memuat jadwal.</td></tr>';
+      message.textContent = error.message;
+      message.className = "message error";
+    }
+  }
+async function enterMatchResult(match) {
+  const usaScore = prompt(
+    `Masukkan skor USA Squad melawan ${match.opponent}:`
+  );
+
+  if (usaScore === null) return;
+
+  const opponentScore = prompt(
+    `Masukkan skor ${match.opponent}:`
+  );
+
+  if (opponentScore === null) return;
+
+  if (
+    usaScore.trim() === "" ||
+    opponentScore.trim() === "" ||
+    !/^\d+$/.test(usaScore) ||
+    !/^\d+$/.test(opponentScore)
+  ) {
+    alert("Skor harus berupa angka bulat dan tidak boleh negatif.");
+    return;
+  }
+
+  const confirmSave = confirm(
+    `USA ${usaScore} - ${opponentScore} ${match.opponent}\n\nSimpan hasil pertandingan?`
+  );
+
+  if (!confirmSave) return;
+
+  try {
+    const response = await fetch(
+      `/api/admin/matches/${match.id}/result`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          usa_score: Number(usaScore),
+          opponent_score: Number(opponentScore)
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Gagal menyimpan hasil.");
+    }
+
+    alert("Hasil pertandingan berhasil disimpan: " + data.result);
+
+    await loadSchedules();
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+  document.getElementById("scheduleForm").addEventListener(
+    "submit",
+    async event => {
+      event.preventDefault();
+
+      const saveBtn = document.getElementById("saveBtn");
+      const message = document.getElementById("formMessage");
+
+      saveBtn.disabled = true;
+      message.className = "message";
+      message.textContent = "Menyimpan jadwal...";
+
+      const localDate = document.getElementById("scheduledAt").value;
+      const scheduledDate = new Date(localDate);
+
+      if (!localDate || Number.isNaN(scheduledDate.getTime())) {
+        message.className = "message error";
+        message.textContent = "Tanggal pertandingan tidak valid.";
+        saveBtn.disabled = false;
+        return;
+      }
+
+    try {
+      // Upload logo lawan jika ada file yang dipilih
+      let opponentLogo = "";
+      const logoFile = document.getElementById("opponentLogo").files[0];
+
+      if (logoFile) {
+        const formData = new FormData();
+        formData.append("logo", logoFile);
+
+        const uploadResponse = await fetch(
+          "/api/admin/upload-opponent-logo",
+          {
+            method: "POST",
+            body: formData
+          }
+        );
+
+        const uploadData = await uploadResponse.json();
+
+        if (!uploadResponse.ok || !uploadData.success) {
+          throw new Error(uploadData.message || "Gagal mengunggah logo lawan.");
+        }
+
+        opponentLogo = uploadData.logoKey;
+      }
+
+      const payload = {
+        opponent: document.getElementById("opponent").value.trim(),
+        match_type: document.getElementById("matchType").value,
+        scheduled_at: scheduledDate.toISOString(),
+        notes: document.getElementById("notes").value.trim(),
+        opponent_logo: opponentLogo
+      };
+
+
+      const url = editingMatchId
+  ? `/api/admin/matches/${editingMatchId}`
+  : "/api/admin/matches";
+
+const response = await fetch(url, {
+  method: editingMatchId ? "PUT" : "POST",
+  headers: {
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify(payload)
+});
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Gagal menyimpan jadwal.");
+        }
+
+        message.className = "message success";
+        message.textContent = "Jadwal berhasil disimpan!";
+
+        document.getElementById("scheduleForm").reset();
+
+editingMatchId = null;
+
+saveBtn.textContent = "Simpan Jadwal";
+
+await loadSchedules();
+
+      } catch (error) {
+        message.className = "message error";
+        message.textContent = error.message;
+
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+  );
+
+  document.getElementById("logoutBtn").addEventListener(
+    "click",
+    async () => {
+      const button = document.getElementById("logoutBtn");
+      button.disabled = true;
+
+      try {
+        await fetch("/api/logout", { method: "POST" });
+      } finally {
+        window.location.href = "/login.html";
+      }
+    }
+  );
+
+  async function initializePage() {
+    const authenticated = await checkLogin();
+
+    if (!authenticated) return;
+
+    await loadSchedules();
+  }
+
+  initializePage();
+</script>
+
+</body>
+</html>

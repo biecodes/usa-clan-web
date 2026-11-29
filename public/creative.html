@@ -1,0 +1,589 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creative Work | USA Squad</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0b1120;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 200px;
+  min-width: 200px;
+  background: #111827;
+  padding: 22px 14px;
+}
+
+.brand {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 28px;
+  color: white;
+}
+
+.menu-title {
+  color: #64748b;
+  font-size: 10px;
+  margin: 20px 9px 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.menu a {
+  display: block;
+  color: #9ca3af;
+  text-decoration: none;
+  padding: 10px;
+  border-radius: 7px;
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.menu a:hover,
+.menu a.active {
+  background: #1e293b;
+  color: white;
+}
+
+.main {
+  width: 100%;
+  max-width: 1150px;
+  padding: 24px 28px;
+}
+
+.topbar {
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 6px;
+}
+
+.subtitle {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.panel {
+  background: #111827;
+  border: 1px solid #263244;
+  border-radius: 10px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 16px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+label {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #0b1120;
+  color: white;
+  font-size: 12px;
+}
+
+textarea {
+  min-height: 65px;
+  resize: vertical;
+}
+
+input[type="file"] {
+  font-size: 11px;
+}
+
+.hint {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+button {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 11px;
+  color: white;
+  background: #2563eb;
+}
+
+button.secondary {
+  background: #334155;
+}
+
+button.danger {
+  background: #b91c1c;
+}
+
+button:hover {
+  opacity: .85;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 580px;
+}
+
+th, td {
+  padding: 10px;
+  border-bottom: 1px solid #263244;
+  text-align: left;
+  font-size: 12px;
+}
+
+th {
+  color: #94a3b8;
+}
+
+.status {
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #334155;
+  font-size: 10px;
+}
+
+.thumb {
+  width: 48px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.message {
+  color: #94a3b8;
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+@media (max-width: 800px) {
+  .layout {
+    display: block;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+
+  .main {
+    padding: 16px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field.full {
+    grid-column: auto;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="layout">
+
+<aside class="sidebar">
+  <div class="brand">USA SQUAD</div>
+
+  <nav class="menu">
+    <div class="menu-title">Main Menu</div>
+    <a href="/dashboard.html">Dashboard</a>
+    <a href="/members.html">Anggota</a>
+    <a href="/news.html">News Management</a>
+    <a href="/schedule.html">Jadwal</a>
+    <a href="/creative.html" class="active">Creative Work</a>
+
+    <div class="menu-title">System</div>
+    <a href="#" id="logout">Logout</a>
+  </nav>
+</aside>
+
+<main class="main">
+
+  <div class="topbar">
+    <h1>Creative Work</h1>
+    <div class="subtitle">Kelola karya kreatif USA Squad.</div>
+  </div>
+
+  <section class="panel">
+    <h2 id="formTitle">Tambah Karya Baru</h2>
+
+    <form id="creativeForm">
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Kategori</label>
+          <select id="category" required>
+            <option value="">Pilih kategori</option>
+            <option value="Mascot">Mascot</option>
+            <option value="Logo & Identity">Logo & Identity</option>
+            <option value="Video Production">Video Production</option>
+            <option value="Music & Audio">Music & Audio</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Judul Karya</label>
+          <input id="title" maxlength="200" required>
+        </div>
+
+        <div class="field full">
+          <label>Deskripsi</label>
+          <textarea id="description" maxlength="2000"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Jenis Media Utama</label>
+          <select id="mediaType" required>
+            <option value="">Pilih media</option>
+            <option value="image">Gambar</option>
+            <option value="audio">Audio</option>
+            <option value="video">Video</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>File Media Utama</label>
+          <input type="file" id="mediaFile">
+          <span class="hint">Gambar 5 MB, audio 15 MB, video 25 MB.</span>
+        </div>
+
+        <div class="field">
+          <label>Cover / Thumbnail</label>
+          <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp">
+          <span class="hint">Opsional, maksimal 5 MB.</span>
+        </div>
+
+        <div class="field">
+          <label>Credits / Pembuat</label>
+          <input id="credits" maxlength="300">
+        </div>
+
+        <div class="field">
+          <label>Status</label>
+          <select id="status">
+            <option value="Draft">Draft</option>
+            <option value="Published">Published</option>
+            <option value="Archived">Archived</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Urutan Tampilan</label>
+          <input type="number" id="sortOrder" value="0">
+        </div>
+
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="saveButton">Simpan Karya</button>
+        <button type="button" class="secondary" id="cancelEdit" hidden>Batal Edit</button>
+      </div>
+
+      <div class="message" id="formMessage"></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Daftar Karya</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cover</th>
+            <th>Judul</th>
+            <th>Kategori</th>
+            <th>Media</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="creativeList">
+          <tr><td colspan="6">Memuat karya...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<script>
+const form = document.getElementById("creativeForm");
+const mediaFile = document.getElementById("mediaFile");
+const coverFile = document.getElementById("coverFile");
+const message = document.getElementById("formMessage");
+const worksTable = document.getElementById("creativeList");
+const cancelButton = document.getElementById("cancelEdit");
+
+let editingId = null;
+
+function escapeHTML(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+async function loadWorks() {
+  try {
+    const response = await fetch("/api/admin/creative-works");
+    const data = await response.json();
+
+    if (!data.success) throw new Error(data.message);
+
+    worksTable.innerHTML = data.works.map(work => `
+      <tr>
+        <td>
+          ${work.cover_key
+            ? `<img class="thumb" src="/media/${encodeURIComponent(work.cover_key)}">`
+            : "-"}
+        </td>
+        <td>${escapeHTML(work.title)}</td>
+        <td>${escapeHTML(work.category)}</td>
+        <td>${escapeHTML(work.media_type)}</td>
+        <td><span class="status">${escapeHTML(work.status)}</span></td>
+        <td>
+          <button type="button" onclick="editWork('${work.id}')">Edit</button>
+          <button type="button" class="danger" onclick="deleteWork('${work.id}')">Hapus</button>
+        </td>
+      </tr>
+    `).join("") || `<tr><td colspan="6">Belum ada karya.</td></tr>`;
+
+  } catch (error) {
+    message.textContent = "Gagal memuat karya: " + error.message;
+  }
+}
+
+async function uploadFile(file) {
+  if (!file) return null;
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch("/api/admin/upload-creative-media", {
+    method: "POST",
+    body: formData
+  });
+
+  const data = await response.json();
+
+  if (!data.success) throw new Error(data.message);
+  return data.mediaKey;
+}
+
+function resetForm() {
+  form.reset();
+  editingId = null;
+  document.getElementById("formTitle").textContent = "Tambah Karya Baru";
+  document.getElementById("saveButton").textContent = "Simpan Karya";
+  cancelButton.hidden = true;
+}
+
+cancelButton.addEventListener("click", resetForm);
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  try {
+    message.textContent = "Menyimpan karya...";
+
+    const selectedMedia = mediaFile.files[0];
+    const selectedCover = coverFile.files[0];
+
+    const mediaKey = selectedMedia ? await uploadFile(selectedMedia) : null;
+    const coverKey = selectedCover ? await uploadFile(selectedCover) : null;
+
+    if (!mediaKey && !editingId) {
+      throw new Error("Pilih file media terlebih dahulu.");
+    }
+
+    const payload = {
+      category: document.getElementById("category").value,
+      title: document.getElementById("title").value,
+      description: document.getElementById("description").value,
+      mediaType: document.getElementById("mediaType").value,
+      mediaKey,
+      coverKey,
+      credits: document.getElementById("credits").value,
+      status: document.getElementById("status").value,
+      sortOrder: Number(document.getElementById("sortOrder").value || 0)
+    };
+
+    const response = await fetch(
+      editingId
+        ? `/api/admin/creative-works/${editingId}`
+        : "/api/admin/creative-works",
+      {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    const data = await response.json();
+    if (!data.success) throw new Error(data.message || "Gagal menyimpan karya.");
+
+    message.textContent = "Creative Work berhasil disimpan!";
+    resetForm();
+    await loadWorks();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
+});
+
+async function editWork(id) {
+  try {
+    const response = await fetch("/api/admin/creative-works");
+    const data = await response.json();
+
+    if (!data.success) throw new Error(data.message);
+
+    const work = data.works.find(item => item.id === id);
+    if (!work) return;
+
+    editingId = id;
+
+    document.getElementById("category").value = work.category;
+    document.getElementById("title").value = work.title;
+    document.getElementById("description").value = work.description || "";
+    document.getElementById("mediaType").value = work.media_type;
+    document.getElementById("credits").value = work.credits || "";
+    document.getElementById("status").value = work.status;
+    document.getElementById("sortOrder").value = work.sort_order;
+
+    document.getElementById("formTitle").textContent = "Edit Karya";
+    document.getElementById("saveButton").textContent = "Simpan Perubahan";
+    cancelButton.hidden = false;
+
+    message.textContent = "Mode edit: " + work.title + ". Pilih file baru jika ingin mengganti media.";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+  } catch (error) {
+    message.textContent = "Gagal mengambil data karya: " + error.message;
+  }
+}
+
+async function deleteWork(id) {
+  if (!confirm("Yakin ingin menghapus karya ini?")) return;
+
+  try {
+    const response = await fetch(`/api/admin/creative-works/${id}`, {
+      method: "DELETE"
+    });
+
+    const data = await response.json();
+    if (!data.success) throw new Error(data.message);
+
+    message.textContent = "Karya berhasil dihapus.";
+    await loadWorks();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
+}
+
+async function checkAdmin() {
+  try {
+    const response = await fetch("/api/me");
+
+    if (!response.ok) {
+      window.location.href = "/login.html";
+      return false;
+    }
+
+    const data = await response.json();
+
+    if (!data.success || !data.admin) {
+      window.location.href = "/login.html";
+      return false;
+    }
+
+    if (data.admin.role !== "super_admin") {
+      window.location.href = "/dashboard.html";
+      return false;
+    }
+
+    return true;
+
+  } catch (error) {
+    window.location.href = "/login.html";
+    return false;
+  }
+}
+
+async function init() {
+  const allowed = await checkAdmin();
+
+  if (!allowed) return;
+
+  await loadWorks();
+}
+
+init();
+</script>
+
+</body>
+</html>

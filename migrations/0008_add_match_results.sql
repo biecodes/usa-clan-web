@@ -1,0 +1,3 @@
+ALTER TABLE matches ADD COLUMN usa_score INTEGER;
+ALTER TABLE matches ADD COLUMN opponent_score INTEGER;
+ALTER TABLE matches ADD COLUMN result TEXT;

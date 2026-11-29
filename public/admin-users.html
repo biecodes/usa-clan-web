@@ -1,0 +1,341 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Admin | CLAN USA</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 30px;
+      background: #101522;
+      color: #f1f5f9;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .panel {
+      background: #1b2434;
+      border: 1px solid #303c50;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 22px;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 15px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: #101522;
+      color: white;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 16px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .primary {
+      background: #2563eb;
+      color: white;
+    }
+
+    .danger {
+      background: #dc2626;
+      color: white;
+    }
+
+    .back {
+      background: #334155;
+      color: white;
+      text-decoration: none;
+      padding: 11px 15px;
+      border-radius: 7px;
+      font-size: 14px;
+    }
+
+    .admin-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 15px 0;
+      border-bottom: 1px solid #334155;
+    }
+
+    .admin-item:last-child {
+      border-bottom: none;
+    }
+
+    .role {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-top: 5px;
+    }
+
+    .message {
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    .hint {
+      color: #94a3b8;
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 18px;
+      }
+
+      .header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .admin-item {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <div class="header">
+      <h1>Manajemen Admin</h1>
+      <a href="/dashboard.html" class="back">Kembali</a>
+    </div>
+
+    <section class="panel">
+      <h2>Buat Member Admin</h2>
+
+      <form id="createAdminForm">
+        <label>Username</label>
+        <input
+          type="text"
+          id="newUsername"
+          minlength="4"
+          maxlength="30"
+          pattern="[A-Za-z0-9_]+"
+          placeholder="Contoh: AdminUSA2"
+          required
+        >
+
+        <label>Password</label>
+        <input
+          type="password"
+          id="newPassword"
+          minlength="12"
+          maxlength="128"
+          placeholder="Minimal 12 karakter"
+          required
+        >
+
+        <button type="submit" class="primary">
+          Buat Akun
+        </button>
+      </form>
+
+      <div id="createMessage" class="message"></div>
+      <p class="hint">
+        Akun baru otomatis memiliki akses pengelolaan anggota saja.
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>Daftar Akun Admin</h2>
+      <div id="adminList">Memuat data...</div>
+    </section>
+
+  </main>
+
+  <script>
+    async function checkAccess() {
+      try {
+        const response = await fetch("/api/me");
+
+        if (!response.ok) {
+          window.location.href = "/login.html";
+          return false;
+        }
+
+        const data = await response.json();
+
+        if (
+          !data.success ||
+          !data.admin ||
+          data.admin.role !== "super_admin"
+        ) {
+          window.location.href = "/dashboard.html";
+          return false;
+        }
+
+        return true;
+
+      } catch {
+        window.location.href = "/login.html";
+        return false;
+      }
+    }
+
+    async function loadAdmins() {
+      const list = document.getElementById("adminList");
+
+      try {
+        const response = await fetch("/api/admin/admins");
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          list.textContent = data.message || "Gagal memuat data admin";
+          return;
+        }
+
+        list.innerHTML = "";
+
+        data.admins.forEach(admin => {
+          const item = document.createElement("div");
+          item.className = "admin-item";
+
+          const info = document.createElement("div");
+
+          const username = document.createElement("strong");
+          username.textContent = admin.username;
+
+          const role = document.createElement("div");
+          role.className = "role";
+          role.textContent =
+            admin.role === "super_admin"
+              ? "Super Admin"
+              : "Member Admin";
+
+          info.append(username, role);
+          item.appendChild(info);
+
+          if (admin.role === "member_admin") {
+            const button = document.createElement("button");
+            button.className = "danger";
+            button.textContent = "Hapus";
+
+            button.addEventListener("click", () => {
+              deleteAdmin(admin.id, admin.username);
+            });
+
+            item.appendChild(button);
+          }
+
+          list.appendChild(item);
+        });
+
+      } catch {
+        list.textContent = "Gagal terhubung ke server";
+      }
+    }
+
+    document.getElementById("createAdminForm")
+      .addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const username =
+          document.getElementById("newUsername").value.trim();
+
+        const password =
+          document.getElementById("newPassword").value;
+
+        const message =
+          document.getElementById("createMessage");
+
+        message.textContent = "Membuat akun...";
+
+        try {
+          const response = await fetch("/api/admin/admins", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ username, password })
+          });
+
+          const data = await response.json();
+
+          message.textContent = data.message;
+
+          if (response.ok && data.success) {
+            this.reset();
+            await loadAdmins();
+          }
+
+        } catch {
+          message.textContent = "Gagal menghubungi server";
+        }
+      });
+
+    async function deleteAdmin(id, username) {
+      if (!confirm(`Yakin ingin menghapus akun ${username}?`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `/api/admin/admins/${id}`,
+          { method: "DELETE" }
+        );
+
+        const data = await response.json();
+
+        alert(data.message);
+
+        if (response.ok && data.success) {
+          await loadAdmins();
+        }
+
+      } catch {
+        alert("Gagal menghubungi server");
+      }
+    }
+
+    (async function init() {
+      const allowed = await checkAccess();
+
+      if (allowed) {
+        await loadAdmins();
+      }
+    })();
+  </script>
+</body>
+</html>
