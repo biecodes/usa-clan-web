@@ -3,7 +3,7 @@ var CFG={wa: "628212629570",instagram:"",tiktok:"https://www.tiktok.com/@usasqua
 var STATS=[]; /* diisi dari backend nanti */
 var DIV={"Delta Force":1,"Multi-game":1};
 var TOTAL=""; /* diisi dari backend nanti */
-var MGT=[["Founder",["KDM"]],["Co-Founder",["WARLORD"]],["General Manager",["Jane313"]],["Coach",["HEAVEN","CISZ"]],["Recruitment",["ALL"]],["Notulen",["OWLIAA"]]];
+var MGT=[["Founder",["KDM"]],["Co-Founder",["WARLORD"]],["General Manager",["Jane313"]],["Coach",["HEAVEN","CISZ"]],["Recruitment",["ALL"]],["Secretary",["OWLIAA"]]];
 var TABS=[
   "Management",
   "Kompetitif",
@@ -82,18 +82,18 @@ var extraCategoryLines = (member.categories || [])
 
 roleLines += extraCategoryLines;
 
+  var safeNick = esc(nick.toUpperCase());
+  var media = photo
+    ? '<img src="' + esc(photo) + '" alt="Name Card ' + safeNick + '" style="width:100%;aspect-ratio:3/4;height:auto;object-fit:cover;border-radius:8px;">'
+    : '<div class="im">' + esc(ini(nick)) + '</div>';
   return '<div class="card pl">' +
-    (photo
-      ? '<img src="' + esc(photo) + '" alt="Name Card ' + esc(nick) + '" style="width:100%;aspect-ratio:3/4;height:auto;object-fit:cover;border-radius:8px;">'
-      : '<div class="im">' + esc(ini(nick)) + '</div>'
-    ) +
-    '<b style="display:block;text-align:center;color:#111;font-size:20px;">' +
-      esc(nick.toUpperCase()) +
-    '</b>' +
+    '<button type="button" class="member-photo-btn" data-member-id="' + esc(String(member.id)) + '" aria-label="Download name card ' + safeNick + '" title="Download name card">' +
+      media +
+      '<span class="member-photo-btn__hint">DOWNLOAD NAME CARD</span>' +
+    '</button>' +
+    '<b style="display:block;text-align:center;color:#111;font-size:20px;">' + safeNick + '</b>' +
     jabatan.map(function(role) {
-      return '<span class="member-position">' +
-        esc(role.toUpperCase()) +
-        '</span>';
+      return '<span class="member-position">' + esc(role.toUpperCase()) + '</span>';
     }).join("") +
     '<div class="member-details">' + roleLines + '</div>' +
   '</div>';
@@ -173,13 +173,13 @@ var filtered = ROSTER.filter(function(member){
       "General Manager",
       "Casual Division Manager",
       "Admin Compe",
-      "Coach",
-      "Analyst",
       "Business & Finance Manager",
       "Broadcast & Production Manager",
       "League Operation",
-      "Notulen",
+      "Secretary",
       "Server Operations Manager",
+      "Coach",
+      "Analyst",
       "Public Relation"
     ];
 
@@ -317,7 +317,31 @@ loadNextMatch();
 /* Berita publik dari database */
 var PUBLIC_NEWS = [];
 
-function openNewsModal(newsId) {
+function newsShareURL(newsId) {
+  var url = new URL(window.location.href);
+  url.searchParams.set("news", String(newsId));
+  url.hash = "home";
+  return url.toString();
+}
+
+async function copyNewsLink(newsId, btn) {
+  var url = newsShareURL(newsId);
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (btn) { var old = btn.textContent; btn.textContent = "LINK TERSALIN"; setTimeout(function(){ btn.textContent = old; }, 1600); }
+  } catch (e) {
+    window.prompt("Salin link berita:", url);
+  }
+}
+
+function openNewsModal(newsId, opts) {
   var item = PUBLIC_NEWS.find(function(n) { return String(n.id) === String(newsId); });
   var modal = $("newsModal");
   if (!item || !modal) return;
@@ -341,20 +365,39 @@ function openNewsModal(newsId) {
       })
     : "";
   $("newsModalContent").textContent = item.content || item.excerpt || "";
+  var shareBtn = $("newsModalShare");
+  if (shareBtn) shareBtn.setAttribute("data-news-id", String(item.id));
 
   modal.hidden = false;
   document.body.style.overflow = "hidden";
   $("newsModalClose").focus();
+
+  if (!opts || !opts.fromURL) {
+    var url = new URL(window.location.href);
+    url.searchParams.set("news", String(item.id));
+    if (!url.hash || url.hash === "#landing" || url.hash === "#awal") url.hash = "home";
+    history.replaceState(null, "", url.toString());
+  }
 }
 
-function closeNewsModal() {
+function closeNewsModal(opts) {
   var modal = $("newsModal");
   if (!modal || modal.hidden) return;
   modal.hidden = true;
   document.body.style.overflow = "";
+  if (!opts || !opts.fromURL) {
+    var url = new URL(window.location.href);
+    if (url.searchParams.has("news")) {
+      url.searchParams.delete("news");
+      history.replaceState(null, "", url.toString());
+    }
+  }
 }
 
 document.addEventListener("click", function(e) {
+  var shareBtn = e.target.closest("#newsModalShare");
+  if (shareBtn) { copyNewsLink(shareBtn.getAttribute("data-news-id"), shareBtn); return; }
+
   var closeBtn = e.target.closest("#newsModalClose");
   if (closeBtn) { closeNewsModal(); return; }
 
@@ -369,6 +412,16 @@ document.addEventListener("keydown", function(e) {
   if (e.key === "Escape") closeNewsModal();
 });
 
+function openNewsFromURL() {
+  var id = new URL(window.location.href).searchParams.get("news");
+  if (!id) return;
+  if (!PUBLIC_NEWS.length) return;
+  var item = PUBLIC_NEWS.find(function(n) { return String(n.id) === String(id); });
+  if (!item) return;
+  if (location.hash !== "#home" && location.hash !== "#berita") location.hash = "home";
+  openNewsModal(id, { fromURL: true });
+}
+
 async function loadPublicNews() {
   const container = $("publicNews");
   if (!container) return;
@@ -379,6 +432,7 @@ async function loadPublicNews() {
 
     if (!data.success || !data.news.length) {
       container.innerHTML = '<p class="note">Belum ada berita terbaru dari USA Squad.</p>';
+      openNewsFromURL();
       return;
     }
 
@@ -417,17 +471,169 @@ async function loadPublicNews() {
       `;
     }).join("");
 
+    openNewsFromURL();
+
   } catch (error) {
     console.error("Gagal memuat berita:", error);
     container.innerHTML = '<p class="note">Berita gagal dimuat.</p>';
   }
 }
 
+function memberRoleLines(member) {
+  var lines = [];
+  (member.managementRoles || []).forEach(function(r) { if (r) lines.push(String(r).toUpperCase()); });
+  var grouped = {};
+  (member.gameRoles || []).forEach(function(item) {
+    var cat = item.category || "Other";
+    var role = item.role;
+    if (!role) return;
+    if (cat === "Deto") cat = "Detonation";
+    if (!grouped[cat]) grouped[cat] = [];
+    if (grouped[cat].indexOf(role) === -1) grouped[cat].push(role);
+  });
+  Object.keys(grouped).forEach(function(cat) {
+    lines.push(cat.toUpperCase() + ": " + grouped[cat].join(" - ").toUpperCase());
+  });
+  (member.categories || []).forEach(function(cat) {
+    if ((cat === "Detonation" || cat === "Operations") && !grouped[cat]) lines.push(cat.toUpperCase());
+  });
+  return lines.length ? lines : ["MEMBER"];
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function loadImageForCanvas(src) {
+  return new Promise(function(resolve) {
+    if (!src) return resolve(null);
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function() { resolve(img); };
+    img.onerror = function() { resolve(null); };
+    img.src = src;
+  });
+}
+
+async function downloadMemberCard(memberId) {
+  var member = ROSTER.find(function(m) { return String(m.id) === String(memberId); });
+  if (!member) return;
+  var btn = document.querySelector('.member-photo-btn[data-member-id="' + CSS.escape(String(memberId)) + '"]');
+  if (btn) { btn.disabled = true; btn.classList.add("is-loading"); }
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    var W = 1200, H = 675, pad = 40;
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext("2d");
+
+    // background - web theme: dark base + red accent
+    ctx.fillStyle = "#171717"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#111111"; ctx.fillRect(0, 90, W, H - 90);
+    ctx.fillStyle = "#C90000"; ctx.fillRect(0, 0, W, 8);
+    ctx.fillStyle = "#C90000"; ctx.fillRect(0, H - 8, W, 8);
+    ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+
+    // header: logo + clan + member card
+    var logo = await loadImageForCanvas("/assets/logo.webp");
+    var hx = pad, hy = 28;
+    if (logo) ctx.drawImage(logo, hx, hy, 44, 44);
+    else { ctx.fillStyle = "#C90000"; ctx.fillRect(hx, hy, 44, 44); }
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "900 34px Inter, Arial, sans-serif";
+    ctx.fillText("USA SQUAD", hx + 58, hy + 14);
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 14px Inter, Arial, sans-serif";
+    ctx.fillText("UNITED SQUAD ALLIANCE", hx + 58, hy + 36);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#C90000"; ctx.font = "800 20px Inter, Arial, sans-serif";
+    ctx.fillText("MEMBER CARD", W - pad, hy + 22);
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+
+    // photo panel
+    var px = pad, py = 108, pw = 390, ph = H - 108 - 34;
+    ctx.fillStyle = "#232323"; ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.strokeRect(px, py, pw, ph);
+    var photoSrc = member.photo_url ? "/media/" + encodeURIComponent(member.photo_url) : "";
+    var img = await loadImageForCanvas(photoSrc);
+    if (img) {
+      var scale = Math.max(pw / img.width, ph / img.height);
+      var sw = pw / scale, sh = ph / scale;
+      var sx = (img.width - sw) / 2, sy = 0;
+      ctx.drawImage(img, sx, sy, sw, sh, px, py, pw, ph);
+    } else {
+      ctx.fillStyle = "#C90000"; ctx.font = "900 110px Inter, Arial, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(ini(member.game_nick || "?"), px + pw / 2, py + ph / 2);
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+    }
+
+    // info
+    var ix = px + pw + 34, iy = 118, maxW = W - ix - pad;
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 15px Inter, Arial, sans-serif";
+    ctx.fillText("NICKNAME", ix, iy);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "900 54px Inter, Arial, sans-serif";
+    var nick = String(member.game_nick || "UNKNOWN").toUpperCase();
+    var nickSize = 54;
+    while (ctx.measureText(nick).width > maxW && nickSize > 32) { nickSize -= 2; ctx.font = "900 " + nickSize + "px Inter, Arial, sans-serif"; }
+    ctx.fillText(nick, ix, iy + 24, maxW);
+    ctx.fillStyle = "#C90000"; ctx.fillRect(ix, iy + 98, 90, 4);
+
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 15px Inter, Arial, sans-serif";
+    ctx.fillText("UID", ix, iy + 128);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "700 34px Inter, Arial, sans-serif";
+    ctx.fillText(member.uid ? String(member.uid) : "-", ix, iy + 154, maxW);
+
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 15px Inter, Arial, sans-serif";
+    ctx.fillText("ROLE", ix, iy + 220);
+    var roles = memberRoleLines(member);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "700 24px Inter, Arial, sans-serif";
+    var ry = iy + 248, lineH = 34;
+    roles.slice(0, 6).forEach(function(line) {
+      var words = String(line).split(" "), cur = "";
+      words.forEach(function(w) {
+        var test = cur ? cur + " " + w : w;
+        if (ctx.measureText(test).width > maxW && cur) { ctx.fillText(cur, ix, ry, maxW); ry += lineH; cur = w; }
+        else cur = test;
+      });
+      if (cur) { ctx.fillText(cur, ix, ry, maxW); ry += lineH; }
+    });
+
+    ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.beginPath(); ctx.moveTo(ix, H - 62); ctx.lineTo(W - pad, H - 62); ctx.stroke();
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 14px Inter, Arial, sans-serif"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("usasquad.my.id", ix, H - 42);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#C90000"; ctx.font = "800 14px Inter, Arial, sans-serif";
+    ctx.fillText("OFFICIAL MEMBER", W - pad, H - 42);
+    var a = document.createElement("a");
+    a.download = (String(member.game_nick || "member").replace(/[^a-zA-Z0-9_-]+/g, "_")) + "_namecard.png";
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  } catch (e) {
+    console.error("Gagal membuat name card:", e);
+    alert("Gagal membuat name card. Coba lagi.");
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove("is-loading"); }
+  }
+}
+
+document.addEventListener("click", function(e) {
+  var dl = e.target.closest(".member-photo-btn[data-member-id]");
+  if (dl) { downloadMemberCard(dl.getAttribute("data-member-id")); return; }
+});
+
 document.addEventListener("keydown", function(e) {
   if ((e.key === "Enter" || e.key === " ") && e.target.closest(".news-card[data-news-id]")) {
     e.preventDefault();
     openNewsModal(e.target.closest(".news-card[data-news-id]").getAttribute("data-news-id"));
   }
+});
+
+window.addEventListener("popstate", function() {
+  var id = new URL(window.location.href).searchParams.get("news");
+  if (id) openNewsFromURL();
+  else closeNewsModal({ fromURL: true });
 });
 
 loadPublicNews();

@@ -261,7 +261,7 @@ if (
 ) {
   try {
     const members = await env.DB.prepare(
-      "SELECT id, game_nick, full_name, status, photo_url FROM members WHERE status = 'Aktif' ORDER BY created_at DESC"
+      "SELECT id, game_nick, full_name, uid, status, photo_url FROM members WHERE status = 'Aktif' ORDER BY created_at DESC"
     ).all();
 
     const categories = await env.DB.prepare(
@@ -1324,7 +1324,7 @@ const validGameRoles = [
               "General Manager",
               "Casual Division Manager",
               "Admin Compe",
-              "Notulen",
+              "Secretary",
               "Coach",
               "Analyst",
               "Business & Finance Manager",
@@ -1458,7 +1458,7 @@ const validGameRoles = [
             "General Manager",
             "Casual Division Manager",
             "Admin Compe",
-            "Notulen",
+            "Secretary",
             "Coach",
             "Analyst",
             "Business & Finance Manager",
