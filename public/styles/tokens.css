@@ -1,0 +1,54 @@
+/* ==========================================================
+   USA SQUAD — Design tokens (berdasarkan agent/design.md)
+   ========================================================== */
+:root {
+  /* Palet inti */
+  --color-red: #C90000;
+  --color-black: #171717;
+  --color-white: #F5F5F3;
+  --color-gray: #C9C9C9;
+  --color-muted: #777777;
+
+  /* Turunan */
+  --color-red-dark: #9E0000;
+  --color-ink-2: #232323;
+  --color-line: rgba(23, 23, 23, .25);
+  --color-line-light: rgba(245, 245, 243, .35);
+  --color-gray-soft: #DADAD7;
+
+  /* Status */
+  --color-ok: #13874A;
+  --color-warn: #B07800;
+
+  /* Tipografi */
+  --font-display: "Unbounded", "Arial Black", "Helvetica Neue", sans-serif;
+  --font-body: "Inter", Arial, sans-serif;
+
+  /* Spasi (kelipatan 4 / 8) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  --gutter: clamp(16px, 4vw, 48px);
+  --container: 1280px;
+  --focus: 3px solid var(--color-red);
+
+  /* Alias lama — dipakai oleh markup yang dibuat script/ */
+  --bg: var(--color-gray);
+  --bg2: var(--color-black);
+  --card: var(--color-white);
+  --card2: var(--color-gray-soft);
+  --tx: var(--color-black);
+  --mut: var(--color-muted);
+  --line: var(--color-line);
+  --red: var(--color-red);
+  --ok: var(--color-ok);
+  --warn: var(--color-warn);
+  --blue: var(--color-black);
+}

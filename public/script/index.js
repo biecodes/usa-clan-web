@@ -1,0 +1,514 @@
+/* ====== EDIT DATA DI SINI ====== */
+var CFG={wa: "628212629570",instagram:"",tiktok:"https://www.tiktok.com/@usasquad.id",youtube:"https://www.youtube.com/@USAEsportID"};
+var STATS=[]; /* diisi dari backend nanti */
+var DIV={"Delta Force":1,"Multi-game":1};
+var TOTAL=""; /* diisi dari backend nanti */
+var MGT=[["Founder",["KDM"]],["Co-Founder",["WARLORD"]],["General Manager",["Jane313"]],["Coach",["HEAVEN","CISZ"]],["Recruitment",["ALL"]],["Notulen",["OWLIAA"]]];
+var TABS=[
+  "Management",
+  "Kompetitif",
+  "Casual",
+  "Detonation",
+  "Operations",
+  "Semua Anggota"
+];
+var EVENTS=[];
+var SHOW_INTERNAL=false; /* true = tampilkan event internal juga */
+/* semua data di bawah ini contoh, ganti dengan data asli */
+var ACH=[];
+var GAL=[];
+var MER=[];
+var RES=[];
+/* ====== AKHIR DATA ====== */
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function $(i){return document.getElementById(i)}
+var names=Object.keys(DIV),cur="Management";
+$("stats").innerHTML=STATS.map(function(s){return '<div class="st"><em>'+esc(s[0])+'</em><b>'+esc(s[1])+'</b><span>'+esc(s[2])+'</span></div>'}).join("");
+$("fl").innerHTML=[["Instagram",CFG.instagram],["TikTok",CFG.tiktok],["YouTube",CFG.youtube]].filter(function(s){return s[1]}).map(function(s){return'<a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+s[0]+'</a>'}).join(" · ");
+var opts=names.map(function(n){return"<option>"+esc(n)+"</option>"}).join("");
+$("j3").innerHTML=opts;$("s3").innerHTML=opts;
+function ini(n){return n.replace(/[^A-Za-z0-9 ]/g,"").split(" ").map(function(w){return w[0]}).join("").slice(0,2).toUpperCase()}
+function pcard(member) {
+  var nick = member.game_nick || "UNKNOWN";
+
+  var photo = member.photo_url
+    ? "/media/" + encodeURIComponent(member.photo_url)
+    : "";
+
+  var jabatan = [...new Set(member.managementRoles || [])];
+
+  var groupedRoles = {};
+
+  (member.gameRoles || []).forEach(function(item) {
+    var category = item.category || "Other";
+    var role = item.role;
+
+    if (!role) return;
+
+    if (!groupedRoles[category]) {
+      groupedRoles[category] = [];
+    }
+
+    if (!groupedRoles[category].includes(role)) {
+      groupedRoles[category].push(role);
+    }
+  });
+
+ var roleLines = Object.keys(groupedRoles).map(function(category) {
+  var label = category.toUpperCase();
+
+  if (category === "Detonation" || category === "Deto") {
+    label = "DETONATION";
+  }
+
+  return '<span class="member-role">' +
+    esc(label + " : " + groupedRoles[category].join(" - ").toUpperCase()) +
+    '</span>';
+}).join("");
+
+var extraCategoryLines = (member.categories || [])
+  .filter(function(category) {
+    return category === "Detonation" || category === "Operations";
+  })
+  .map(function(category) {
+    var label = category === "Detonation" ? "DETONATION" : "OPERATIONS";
+
+    return '<span class="member-role">' +
+      esc(label) +
+      '</span>';
+  })
+  .join("");
+
+roleLines += extraCategoryLines;
+
+  return '<div class="card pl">' +
+    (photo
+      ? '<img src="' + esc(photo) + '" alt="Name Card ' + esc(nick) + '" style="width:100%;aspect-ratio:3/4;height:auto;object-fit:cover;border-radius:8px;">'
+      : '<div class="im">' + esc(ini(nick)) + '</div>'
+    ) +
+    '<b style="display:block;text-align:center;color:#111;font-size:20px;">' +
+      esc(nick.toUpperCase()) +
+    '</b>' +
+    jabatan.map(function(role) {
+      return '<span class="member-position">' +
+        esc(role.toUpperCase()) +
+        '</span>';
+    }).join("") +
+    '<div class="member-details">' + roleLines + '</div>' +
+  '</div>';
+}
+function note(t){
+  return '<div class="card" style="grid-column:1/-1"><span class="note">'+t+'</span></div>';
+}
+
+var ROSTER = [];
+var ROSTER_LOADED = false;
+function loadRoster(){
+  $("players").innerHTML = note("Memuat data anggota...");
+
+  fetch("/api/public/members")
+    .then(function(response){
+      if(!response.ok) throw new Error("Gagal mengambil data");
+      return response.json();
+    })
+    .then(function(data){
+      if(!data.success) throw new Error("Data anggota tidak tersedia");
+
+      ROSTER = data.members || [];
+      ROSTER_LOADED = true;
+      drawRoster();
+    })
+    .catch(function(){
+      $("players").innerHTML = note("Gagal memuat data anggota. Silakan refresh halaman.");
+    });
+}
+function drawRoster(){
+  $("tabs").innerHTML = TABS.map(function(n){
+    return '<button class="tab'+(n===cur?" on":"")+
+      '" data-n="'+esc(n)+'">'+esc(n.toUpperCase())+'</button>';
+  }).join("");
+
+  $("rt").textContent = "Susunan — " + cur;
+
+  if(!ROSTER_LOADED){
+    $("players").innerHTML = note("Memuat data anggota...");
+    return;
+  }
+
+var filtered = ROSTER.filter(function(member){
+  if(cur === "Management")
+    return member.categories.includes("Management");
+
+  if(cur === "Kompetitif")
+    return member.categories.includes("Compe");
+
+  if(cur === "Casual")
+    return member.categories.includes("Casual");
+
+  if(cur === "Detonation")
+    return member.categories.includes("Detonation");
+
+  if(cur === "Operations")
+    return member.categories.includes("Operations");
+
+  return true;
+});
+ 
+  // Urutan jabatan Management
+  if (cur === "Management") {
+    var managementOrder = [
+      "Founder",
+      "Co-Founder",
+      "General Manager",
+      "Casual Division Manager",
+      "Admin Compe",
+      "Coach",
+      "Analyst",
+      "Business & Finance Manager",
+      "Broadcast & Production Manager",
+      "League Operation",
+      "Notulen",
+      "Server Operations Manager",
+      "Public Relation"
+    ];
+
+   filtered.sort(function(a, b) {
+  function getPriority(member) {
+    var roles = member.managementRoles || [];
+    var priorities = roles.map(function(role) {
+      var index = managementOrder.indexOf(role);
+      return index === -1 ? 999 : index;
+    });
+
+    return priorities.length ? Math.min(...priorities) : 999;
+  }
+
+  return getPriority(a) - getPriority(b);
+});
+  }
+  if(!filtered.length){
+    $("players").innerHTML = note("Belum ada anggota pada kategori ini.");
+    return;
+  }
+
+  var output = "";
+
+filtered.forEach(function(member) {
+  output += pcard(member);
+});
+
+  $("players").innerHTML = output;
+}
+$("tabs").addEventListener("click",function(e){
+  var n=e.target.getAttribute("data-n");
+  if(n){
+    cur=n;
+    drawRoster();
+  }
+});
+loadRoster();
+
+/* Next Match dari database */
+async function loadNextMatch() {
+  try {
+    const response = await fetch("/api/public/next-match");
+    const data = await response.json();
+
+    const opponent = $("nextOpponent");
+    const date = $("nextDate");
+    const logo = $("nextOpponentLogo");
+    const homeOpponent = $("homeOpponent");
+    const homeMatchDate = $("homeMatchDate");
+
+    if (!data.success || !data.match) {
+      if (opponent) opponent.textContent = "Belum ada pertandingan";
+      if (date) date.textContent = "Jadwal pertandingan berikutnya belum tersedia.";
+      if (logo) logo.style.display = "none";
+      if (homeOpponent) homeOpponent.textContent = "Belum ada jadwal";
+      if (homeMatchDate) homeMatchDate.textContent = "Jadwal pertandingan belum tersedia.";
+      return;
+    }
+
+    const match = data.match;
+
+    if (homeOpponent) {
+      homeOpponent.textContent = match.opponent.toUpperCase();
+    }
+
+    if (homeMatchDate) {
+      homeMatchDate.textContent = new Date(match.scheduled_at).toLocaleString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta"
+      }) + " WIB";
+    }
+
+    if (opponent) {
+      opponent.textContent = "USA SQUAD VS " + match.opponent.toUpperCase();
+    }
+
+    if (date) {
+      date.textContent = new Date(match.scheduled_at).toLocaleString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta"
+      }) + " WIB";
+    }
+
+    if (logo) {
+      if (match.opponent_logo) {
+        logo.src = "/media/" + encodeURIComponent(match.opponent_logo);
+        logo.style.display = "block";
+      } else {
+        logo.style.display = "none";
+      }
+    }
+
+  } catch (error) {
+    console.error("Gagal memuat Next Match:", error);
+  }
+}
+
+loadNextMatch();
+
+/* Berita publik dari database */
+async function loadPublicNews() {
+  const container = $("publicNews");
+  if (!container) return;
+
+  try {
+    const response = await fetch("/api/public/news");
+    const data = await response.json();
+
+    if (!data.success || !data.news.length) {
+      container.innerHTML = '<p class="note">Belum ada berita terbaru dari USA Squad.</p>';
+      return;
+    }
+
+    const escapeNewsHTML = (value) => String(value || "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    })[char]);
+
+    container.innerHTML = data.news.map(item => {
+      const image = item.image_key
+        ? `<img src="/media/${encodeURIComponent(item.image_key)}" alt="${escapeNewsHTML(item.title)}" loading="lazy">`
+        : "";
+
+      const publishedDate = item.published_at
+        ? new Date(item.published_at).toLocaleDateString("id-ID", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "Asia/Jakarta"
+          })
+        : "";
+
+      return `
+        <article class="card news-card">
+          ${image}
+          <div class="eyebrow">${escapeNewsHTML(item.category)}</div>
+          <h3>${escapeNewsHTML(item.title)}</h3>
+          <p>${escapeNewsHTML(item.excerpt || "")}</p>
+          <small>${publishedDate}</small>
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Gagal memuat berita:", error);
+    container.innerHTML = '<p class="note">Berita gagal dimuat.</p>';
+  }
+}
+
+loadPublicNews();
+
+/* kalender */
+var ALL=EVENTS.filter(function(e){return SHOW_INTERNAL||e[3]==="public"});
+var CAT="Semua";
+function drawCal(){
+var ev=ALL.filter(function(e){return CAT==="Semua"||e[4]===CAT});
+$("ct").innerHTML=["Semua","Match","Scrim","Training","Event"].map(function(c){return'<button class="tab'+(c===CAT?" on":"")+'" data-c="'+c+'">'+c.toUpperCase()+'</button>'}).join("");
+var Y=2026,M=10,MN=["JANUARI","FEBRUARI","MARET","APRIL","MEI","JUNI","JULI","AGUSTUS","SEPTEMBER","OKTOBER","NOVEMBER","DESEMBER"];
+$("mt").textContent="Matches — "+MN[M]+" "+Y;
+var days={};ev.forEach(function(e){days[parseInt(e[0].slice(8),10)]=1});
+var off=(new Date(Y,M,1).getDay()+6)%7,nd=new Date(Y,M+1,0).getDate(),h="";
+["MON","TUE","WED","THU","FRI","SAT","SUN"].forEach(function(d){h+='<div class="h">'+d+'</div>'});
+for(var i=0;i<off;i++)h+="<div></div>";
+for(var d=1;d<=nd;d++)h+='<div class="d'+(days[d]?" e":"")+'">'+d+'</div>';
+$("cg").innerHTML=h;
+var MS=["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGU","SEP","OKT","NOV","DES"];
+$("evs").innerHTML=ev.length?ev.map(function(e){var dt=parseInt(e[0].slice(8),10);return'<div class="ev"><div><small>'+dt+" "+MS[parseInt(e[0].slice(5,7),10)-1]+" • "+esc(e[1])+" • "+esc(e[4])+'</small><b>'+esc(e[2]).toUpperCase()+'</b></div><span class="tag'+(e[3]==="public"?"":" i")+'">'+(e[3]==="public"?"PUBLIC":"INTERNAL")+'</span></div>'}).join(""):'<p class="note">Belum ada event pada kategori ini.</p>';
+}
+if ($("ct")) {
+  $("ct").addEventListener("click",function(e){
+    var c=e.target.getAttribute("data-c");
+    if(c){CAT=c;drawCal()}
+  });
+}
+if ($("ct") && $("cg") && $("evs")) {
+  drawCal();
+}
+// MATCH RESULTS & UPCOMING MATCHES
+async function loadMatchCenter() {
+  const resultsBox = $("mr");
+  const upcomingBox = $("upcomingMatches");
+
+  // MATCH RESULTS
+  try {
+    const response = await fetch("/api/public/match-results");
+    const data = await response.json();
+
+    if (!data.success || !data.results.length) {
+      resultsBox.innerHTML = '<p class="note">Belum ada hasil pertandingan.</p>';
+    } else {
+      resultsBox.innerHTML = data.results.map(function(match) {
+        const badgeColor =
+          match.result === "WIN" ? "var(--ok)" :
+          match.result === "LOSE" ? "var(--red)" :
+          "var(--warn)";
+
+        const opponentLogo = match.opponent_logo
+          ? "/media/" + encodeURIComponent(match.opponent_logo)
+          : "";
+
+        const date = new Date(match.scheduled_at).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Jakarta"
+        });
+
+        return `
+          <div class="ev">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="lg lgl" role="img" aria-label="Logo USA Squad"
+  style="width:32px;height:32px;flex:none"></span>
+              <b>USA Squad</b>
+            </div>
+
+            <div style="text-align:center;white-space:nowrap">
+              <b class="sc">${match.usa_score} - ${match.opponent_score}</b>
+              <div>
+                <span class="tag" style="color:${badgeColor}">
+                  ${esc(match.result)}
+                </span>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <b>${esc(match.opponent)}</b>
+              ${opponentLogo
+                ? `<img src="${opponentLogo}" alt="" style="width:32px;height:32px;object-fit:contain">`
+                : ""}
+            </div>
+
+            <small style="grid-column:1/-1">
+              ${esc(match.match_type)} • ${esc(date)}
+            </small>
+          </div>
+        `;
+      }).join("");
+    }
+  } catch (error) {
+    console.error("Gagal memuat hasil pertandingan:", error);
+    resultsBox.innerHTML = '<p class="note">Gagal memuat hasil pertandingan.</p>';
+  }
+
+  // UPCOMING MATCHES
+  try {
+    const response = await fetch("/api/public/upcoming-matches");
+    const data = await response.json();
+
+    if (!data.success || !data.matches.length) {
+      upcomingBox.innerHTML = '<p class="note">Belum ada jadwal pertandingan.</p>';
+    } else {
+      upcomingBox.innerHTML = data.matches.map(function(match) {
+        const opponentLogo = match.opponent_logo
+          ? "/media/" + encodeURIComponent(match.opponent_logo)
+          : "";
+
+        const date = new Date(match.scheduled_at).toLocaleString("id-ID", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Asia/Jakarta"
+        });
+
+        return `
+          <div class="ev">
+            <div>
+              <small>${esc(match.match_type)}</small>
+              <b>USA SQUAD VS ${esc(match.opponent.toUpperCase())}</b>
+              <small>${esc(date)} WIB</small>
+            </div>
+            ${opponentLogo
+              ? `<img src="${opponentLogo}" alt="" style="width:42px;height:42px;object-fit:contain">`
+              : ""}
+          </div>
+        `;
+      }).join("");
+    }
+  } catch (error) {
+    console.error("Gagal memuat jadwal:", error);
+    upcomingBox.innerHTML = '<p class="note">Gagal memuat jadwal pertandingan.</p>';
+  }
+}
+
+loadMatchCenter();
+$("ach").innerHTML=ACH.map(function(a){return'<div class="card"><span class="tag" style="color:var(--warn)">'+esc(a[0].toUpperCase())+'</span><h3 style="margin:10px 0 4px;font-size:17px">'+esc(a[1])+'</h3><p class="note" style="margin:0">'+esc(a[2])+" • "+esc(a[3])+'</p></div>'}).join("");
+$("gal").innerHTML=GAL.map(function(g){return'<div><div class="gt">FOTO MENYUSUL</div><b style="display:block;margin-top:8px;font-size:14px">'+esc(g)+'</b></div>'}).join("");
+$("mer").innerHTML=MER.map(function(m){return'<div class="card"><div class="gt" style="margin-bottom:12px">FOTO PRODUK</div><b>'+esc(m[0])+'</b><p class="note" style="margin:2px 0 8px">Ukuran '+esc(m[1])+" • "+esc(m[2])+'</p><span class="tag">'+esc(m[3].toUpperCase())+'</span></div>'}).join("");
+$("soc").innerHTML=[,["WhatsApp","https://wa.me/"+CFG.wa],["Instagram",CFG.instagram],["TikTok",CFG.tiktok],["YouTube",CFG.youtube]].filter(function(s){return s[1]}).map(function(s){return'<a class="btn o" style="margin:0" href="'+esc(s[1])+'" target="_blank" rel="noopener">'+s[0].toUpperCase()+'</a>'}).join("");
+var EMP={mr:"Belum ada pertandingan tercatat.",ach:"Prestasi akan ditampilkan di sini.",gal:"Karya akan segera ditampilkan.",mer:"Katalog merchandise segera hadir."};
+Object.keys(EMP).forEach(function(k){if(!$(k).innerHTML)$(k).innerHTML=(k==="mr"?'<span class="note">':note(""). replace('<span class="note"></span>','<span class="note">'))+EMP[k]+(k==="mr"?'</span>':'</span></div>')});
+var KABAR=[["Hasil Scrim","Skor dan rekap scrim terbaru.","#schedule"],["Rencana Scrim","Jadwal scrim yang akan datang.","#schedule"],["Info Recruitment","Cara bergabung dengan USA Squad.","#join"],["Sponsorship","Informasi kerja sama dan sponsor.",""],["Prestasi","Pencapaian USA Squad.","#about"],["Lainnya","Informasi lain segera hadir.",""]];
+$("kg").innerHTML=KABAR.map(function(k){var i='<div><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div><em>'+(k[2]?"LIHAT →":"SEGERA")+'</em>';return k[2]?'<a class="kc" href="'+k[2]+'">'+i+'</a>':'<div class="kc">'+i+'</div>'}).join("");
+/* form */
+function wa(msg){window.open("https://wa.me/"+CFG.wa+"?text="+encodeURIComponent(msg),"_blank")}
+if ($("jf")) $("jf").addEventListener("submit",function(e){ wa("Halo admin USA Squad, saya ingin mendaftar.\n\nNickname: "+$("j1").value+"\nGame ID: "+$("j2").value+"\nDivisi: "+$("j3").value+"\nRole/Pengalaman: "+$("j4").value)});
+if ($("sf")) $("sf").addEventListener("submit",function(e){ wa("Halo admin USA Squad, kami ingin mengajukan scrim.\n\nNama tim: "+$("s1").value+"\nKontak: "+$("s2").value+"\nDivisi: "+$("s3").value+"\nWaktu: "+$("s4").value.replace("T"," ")+" WIB\nCatatan: "+($("s5").value||"-"))});
+// Status recruitment otomatis
+async function loadRecruitmentStatus() {
+  var formCard = $("recruitmentFormCard");
+  var closedCard = $("recruitmentClosedCard");
+
+  if (!formCard || !closedCard) return;
+
+  // Default aman: recruitment ditutup
+  formCard.style.display = "none";
+  closedCard.style.display = "block";
+
+  try {
+    var response = await fetch("/api/public/recruitment-status");
+    var data = await response.json();
+
+    if (data.success && data.status === "OPEN") {
+      formCard.style.display = "block";
+      closedCard.style.display = "none";
+    }
+  } catch (error) {
+    console.error("Gagal memuat status recruitment:", error);
+  }
+}
+
+loadRecruitmentStatus();
+var ROUTES={"":"landing",awal:"landing",home:"home",team:"team",schedule:"schedule",creative:"creative",merch:"merch",about:"about",join:"join"};
+function route(){var k=location.hash.replace("#","");var v=ROUTES[k]||"landing";
+ document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.getAttribute("data-v")===v)});
+ document.querySelectorAll("nav a.l,nav a.j").forEach(function(a){a.classList.toggle("act",a.getAttribute("href")==="#"+k)});
+ window.scrollTo({top:0,behavior:"instant"})}
+window.addEventListener("hashchange",route);route();

@@ -1,68 +1,39 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>News Management - USA Squad</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#101827;color:#e5eaf2;font-family:Arial,sans-serif}
-.layout{display:flex;min-height:100vh}
-.sidebar{width:250px;background:#172235;padding:25px 18px;flex-shrink:0}
-.brand{font-size:21px;font-weight:bold;margin-bottom:35px}
-.menu-title{font-size:11px;color:#8391a7;margin:25px 10px 10px;text-transform:uppercase}
-.menu a{display:block;color:#b9c5d6;text-decoration:none;padding:12px;border-radius:7px;margin:4px 0}
-.menu a:hover,.menu a.active{background:#263b59;color:white}
-main{flex:1;padding:30px;min-width:0}
-.header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:25px}
-h1{font-size:25px;margin:0}
-.muted{color:#91a0b5;font-size:13px}
-.card{background:#1d293b;border:1px solid #2b3a50;border-radius:12px;padding:22px;margin-bottom:22px}
-.card h2{font-size:17px;margin:0 0 20px}
-button{border:0;border-radius:7px;padding:10px 15px;background:#2878e5;color:white;cursor:pointer;font-weight:bold}
-button:hover{opacity:.85}
-button.danger{background:#d64242}
-button.secondary{background:#40516a}
-form{display:grid;grid-template-columns:1fr 1fr;gap:15px}
-.field{display:flex;flex-direction:column;gap:7px}
-.field.full{grid-column:1/-1}
-label{font-size:13px;color:#b9c5d6}
-input,select,textarea{width:100%;padding:11px;background:#101827;border:1px solid #35455e;border-radius:7px;color:white;font:inherit}
-textarea{min-height:130px;resize:vertical}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.preview{max-width:180px;max-height:120px;object-fit:cover;border-radius:7px;display:none}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:650px}
-th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #304057;font-size:13px}
-th{color:#91a0b5;font-weight:normal}
-.thumb{width:65px;height:45px;object-fit:cover;border-radius:5px}
-.status{padding:5px 8px;border-radius:5px;background:#34445b;font-size:11px}
-.empty{text-align:center;color:#91a0b5;padding:25px}
-#message{margin-bottom:15px;font-size:13px}
-@media(max-width:750px){
-.layout{display:block}.sidebar{width:100%;padding:15px}
-.brand{margin-bottom:12px}.menu{display:flex;gap:5px;overflow-x:auto}
-.menu-title{display:none}.menu a{white-space:nowrap;font-size:12px}
-main{padding:18px}form{grid-template-columns:1fr}
-.field.full{grid-column:auto}.header{align-items:flex-start}
-}
-</style>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/admin.css">
+  <script>document.documentElement.classList.add("js")</script>
 </head>
-<body>
+<body class="admin-body">
 <div class="layout">
 <aside class="sidebar">
-  <div class="brand">USA SQUAD</div>
-  <nav class="menu">
-    <div class="menu-title">Main Menu</div>
-    <a href="/dashboard.html">Dashboard</a>
-    <a href="/members.html">Anggota</a>
-    <a href="/news.html" class="active">News Management</a>
-    <a href="/schedule.html">Jadwal</a>
-    <div class="menu-title">System</div>
-    <a href="#" id="logout">Logout</a>
-  </nav>
-</aside>
+    <div class="brand">CLAN USA</div>
+    <div class="subtitle">ADMIN PANEL</div>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="adminMenu">Menu</button>
+
+    <nav class="menu" id="adminMenu" aria-label="Menu admin">
+      <div class="menu-title">Main Menu</div>
+      <a href="/dashboard.html" data-access="all">Dashboard</a>
+      <a href="/members.html" data-access="all">Anggota</a>
+      <a href="/news.html" data-access="super">News Management</a>
+      <a href="/creative.html" data-access="super">Creative Work</a>
+      <a href="/schedule.html" data-access="super">Jadwal</a>
+
+      <div class="menu-title" data-access="super">System</div>
+      <a href="/admin-users.html" data-access="super">Manajemen Admin</a>
+      <a href="#" class="disabled" data-module="Pengaturan" data-access="super">Pengaturan · Segera</a>
+      <a href="#" id="navLogout" data-access="all">Logout</a>
+    </nav>
+  </aside>
 
 <main>
   <div class="header">
@@ -157,288 +128,8 @@ main{padding:18px}form{grid-template-columns:1fr}
 </main>
 </div>
 
-<script>
-const $ = id => document.getElementById(id);
-let newsItems = [];
-let matches = [];
-let currentImageKey = "";
-
-function showMessage(message, error = false) {
-  $("message").textContent = message;
-  $("message").style.color = error ? "#ff7777" : "#65d69a";
-}
-
-async function api(url, options = {}) {
-  const response = await fetch(url, {
-    credentials: "same-origin",
-    ...options
-  });
-
-  const data = await response.json();
-
-  if (response.status === 401) {
-    location.href = "/login.html";
-    throw new Error("Sesi admin berakhir. Silakan login kembali.");
-  }
-
-  if (!response.ok || data.success === false) {
-    throw new Error(data.message || "Permintaan gagal.");
-  }
-
-  return data;
-}
-
-async function checkAdmin() {
-  const data = await api("/api/me");
-
-  if (!data.success || !data.admin) {
-    location.href = "/login.html";
-    return false;
-  }
-
-  if (data.admin.role !== "super_admin") {
-    location.href = "/dashboard.html";
-    return false;
-  }
-
-  return true;
-}
-
-async function loadMatches() {
-  const data = await api("/api/admin/matches");
-  matches = data.matches || [];
-
-  $("matchId").innerHTML =
-    '<option value="">Tidak ada pertandingan</option>' +
-    matches.map(match => `
-      <option value="${match.id}">
-        ${escapeHTML(match.opponent)} - ${formatDate(match.scheduled_at)}
-      </option>
-    `).join("");
-}
-
-async function loadNews() {
-  const data = await api("/api/admin/news");
-  newsItems = data.news || [];
-  renderNews();
-}
-
-function escapeHTML(value) {
-  return String(value || "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-function formatDate(value) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Jakarta"
-  });
-}
-
-function renderNews() {
-  const list = $("newsList");
-
-  if (!newsItems.length) {
-    list.innerHTML = '<tr><td colspan="6" class="empty">Belum ada berita.</td></tr>';
-    return;
-  }
-
-  list.innerHTML = newsItems.map(item => `
-    <tr>
-      <td>
-        ${item.image_key
-          ? `<img class="thumb" src="/media/${encodeURIComponent(item.image_key)}" alt="">`
-          : "-"}
-      </td>
-      <td><strong>${escapeHTML(item.title)}</strong></td>
-      <td>${escapeHTML(item.category)}</td>
-      <td><span class="status">${escapeHTML(item.status)}</span></td>
-      <td>${formatDate(item.published_at || item.created_at)}</td>
-      <td>
-        <div class="actions">
-          <button class="secondary" onclick="editNews(${Number(item.id)})">Edit</button>
-          <button class="danger" onclick="deleteNews(${Number(item.id)})">Hapus</button>
-        </div>
-      </td>
-    </tr>
-  `).join("");
-}
-
-async function uploadImage(file) {
-  const formData = new FormData();
-  formData.append("image", file);
-
-  const data = await api("/api/admin/upload-news-image", {
-    method: "POST",
-    body: formData
-  });
-
-  return data.imageKey;
-}
-
-$("image").addEventListener("change", () => {
-  const file = $("image").files[0];
-  const preview = $("preview");
-
-  if (!file) {
-    preview.style.display = "none";
-    preview.removeAttribute("src");
-    return;
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    showMessage("Ukuran gambar maksimal 5 MB.", true);
-    $("image").value = "";
-    preview.style.display = "none";
-    return;
-  }
-
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    showMessage("Format gambar harus JPG, PNG, atau WEBP.", true);
-    $("image").value = "";
-    preview.style.display = "none";
-    return;
-  }
-
-  preview.src = URL.createObjectURL(file);
-  preview.style.display = "block";
-});
-
-$("newsForm").addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const button = $("saveButton");
-  button.disabled = true;
-  button.textContent = "Menyimpan...";
-
-  try {
-    const file = $("image").files[0];
-
-    if (file) {
-      currentImageKey = await uploadImage(file);
-    }
-
-    const id = $("newsId").value;
-
-    const payload = {
-      title: $("title").value.trim(),
-      category: $("category").value,
-      status: $("status").value,
-      match_id: $("matchId").value || null,
-      excerpt: $("excerpt").value.trim(),
-      content: $("content").value.trim()
-    };
-
-    if (currentImageKey) {
-      payload.image_key = currentImageKey;
-    }
-
-    await api(id ? `/api/admin/news/${id}` : "/api/admin/news", {
-      method: id ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-
-    showMessage(id ? "Berita berhasil diperbarui." : "Berita berhasil ditambahkan.");
-    resetForm();
-    await loadNews();
-
-  } catch (error) {
-    showMessage(error.message, true);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Simpan Berita";
-  }
-});
-
-function editNews(id) {
-  const item = newsItems.find(news => Number(news.id) === Number(id));
-  if (!item) return;
-
-  $("newsId").value = item.id;
-  $("title").value = item.title || "";
-  $("category").value = item.category || "Announcement";
-  $("status").value = item.status || "Draft";
-  $("matchId").value = item.match_id || "";
-  $("excerpt").value = item.excerpt || "";
-  $("content").value = item.content || "";
-
-  currentImageKey = item.image_key || "";
-
-  if (currentImageKey) {
-    $("preview").src = "/media/" + encodeURIComponent(currentImageKey);
-    $("preview").style.display = "block";
-    $("imageNote").textContent = "Gambar lama tetap digunakan jika tidak memilih gambar baru.";
-  }
-
-  $("formTitle").textContent = "Edit Berita";
-  $("saveButton").textContent = "Perbarui Berita";
-  $("cancelButton").style.display = "inline-block";
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function resetForm() {
-  $("newsForm").reset();
-  $("newsId").value = "";
-  currentImageKey = "";
-  $("preview").style.display = "none";
-  $("preview").removeAttribute("src");
-  $("imageNote").textContent = "Opsional. Bisa dikosongkan jika tidak ingin memakai gambar.";
-  $("formTitle").textContent = "Tambah Berita";
-  $("saveButton").textContent = "Simpan Berita";
-  $("cancelButton").style.display = "none";
-}
-
-async function deleteNews(id) {
-  const item = newsItems.find(news => Number(news.id) === Number(id));
-  if (!item) return;
-
-  if (!confirm(`Yakin ingin menghapus berita "${item.title}"?`)) return;
-
-  try {
-    await api(`/api/admin/news/${id}`, { method: "DELETE" });
-    showMessage("Berita berhasil dihapus.");
-    await loadNews();
-  } catch (error) {
-    showMessage(error.message, true);
-  }
-}
-
-$("cancelButton").addEventListener("click", resetForm);
-
-$("logout").addEventListener("click", async event => {
-  event.preventDefault();
-
-  try {
-    await api("/api/logout", { method: "POST" });
-  } finally {
-    location.href = "/login.html";
-  }
-});
-
-async function init() {
-  try {
-    await checkAdmin();
-    await loadMatches();
-    await loadNews();
-  } catch (error) {
-    showMessage(error.message, true);
-  }
-}
-
-init();
-</script>
+<script src="/script/admin-nav.js"></script>
+<script src="/script/news.js"></script>
+<script src="/script/reveal.js"></script>
 </body>
 </html>
