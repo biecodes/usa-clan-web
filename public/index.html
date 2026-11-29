@@ -266,6 +266,19 @@
   </div>
 </footer>
 
+<div id="newsModal" class="news-modal" hidden>
+  <div class="news-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="newsModalTitle">
+    <button type="button" class="news-modal__close" id="newsModalClose" aria-label="Tutup berita">&times;</button>
+    <img id="newsModalImage" class="news-modal__image" src="" alt="" hidden>
+    <div class="news-modal__body">
+      <div class="eyebrow" id="newsModalCategory"></div>
+      <h3 id="newsModalTitle"></h3>
+      <small id="newsModalDate" class="news-modal__date"></small>
+      <div id="newsModalContent" class="news-modal__content"></div>
+    </div>
+  </div>
+</div>
+
 <div id="imageLightbox" onclick="closeLightbox()">
   <span class="lightbox-close">&times;</span>
   <img id="lightboxImage" src="" alt="Preview karya">

@@ -315,6 +315,60 @@ async function loadNextMatch() {
 loadNextMatch();
 
 /* Berita publik dari database */
+var PUBLIC_NEWS = [];
+
+function openNewsModal(newsId) {
+  var item = PUBLIC_NEWS.find(function(n) { return String(n.id) === String(newsId); });
+  var modal = $("newsModal");
+  if (!item || !modal) return;
+
+  var image = $("newsModalImage");
+  if (item.image_key) {
+    image.src = "/media/" + encodeURIComponent(item.image_key);
+    image.alt = item.title || "Gambar berita";
+    image.hidden = false;
+  } else {
+    image.removeAttribute("src");
+    image.alt = "";
+    image.hidden = true;
+  }
+
+  $("newsModalCategory").textContent = item.category || "BERITA";
+  $("newsModalTitle").textContent = item.title || "";
+  $("newsModalDate").textContent = item.published_at
+    ? new Date(item.published_at).toLocaleDateString("id-ID", {
+        day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta"
+      })
+    : "";
+  $("newsModalContent").textContent = item.content || item.excerpt || "";
+
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  $("newsModalClose").focus();
+}
+
+function closeNewsModal() {
+  var modal = $("newsModal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.style.overflow = "";
+}
+
+document.addEventListener("click", function(e) {
+  var closeBtn = e.target.closest("#newsModalClose");
+  if (closeBtn) { closeNewsModal(); return; }
+
+  var modal = $("newsModal");
+  if (modal && !modal.hidden && e.target === modal) { closeNewsModal(); return; }
+
+  var card = e.target.closest(".news-card[data-news-id]");
+  if (card) openNewsModal(card.getAttribute("data-news-id"));
+});
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") closeNewsModal();
+});
+
 async function loadPublicNews() {
   const container = $("publicNews");
   if (!container) return;
@@ -327,6 +381,8 @@ async function loadPublicNews() {
       container.innerHTML = '<p class="note">Belum ada berita terbaru dari USA Squad.</p>';
       return;
     }
+
+    PUBLIC_NEWS = data.news;
 
     const escapeNewsHTML = (value) => String(value || "").replace(/[&<>"']/g, char => ({
       "&": "&amp;",
@@ -351,7 +407,7 @@ async function loadPublicNews() {
         : "";
 
       return `
-        <article class="card news-card">
+        <article class="card news-card" data-news-id="${esc(String(item.id))}" role="button" tabindex="0" aria-label="Baca berita ${escapeNewsHTML(item.title)}">
           ${image}
           <div class="eyebrow">${escapeNewsHTML(item.category)}</div>
           <h3>${escapeNewsHTML(item.title)}</h3>
@@ -366,6 +422,13 @@ async function loadPublicNews() {
     container.innerHTML = '<p class="note">Berita gagal dimuat.</p>';
   }
 }
+
+document.addEventListener("keydown", function(e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest(".news-card[data-news-id]")) {
+    e.preventDefault();
+    openNewsModal(e.target.closest(".news-card[data-news-id]").getAttribute("data-news-id"));
+  }
+});
 
 loadPublicNews();
 
@@ -415,8 +478,8 @@ async function loadMatchCenter() {
           "var(--warn)";
 
         const opponentLogo = match.opponent_logo
-          ? "/media/" + encodeURIComponent(match.opponent_logo)
-          : "";
+          ? `<img class="match-team__logo" src="/media/${encodeURIComponent(match.opponent_logo)}" alt="Logo ${esc(match.opponent)}">`
+          : `<span class="match-team__logo match-team__logo--placeholder" aria-hidden="true">VS</span>`;
 
         const date = new Date(match.scheduled_at).toLocaleDateString("id-ID", {
           day: "numeric",
@@ -426,33 +489,28 @@ async function loadMatchCenter() {
         });
 
         return `
-          <div class="ev">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span class="lg lgl" role="img" aria-label="Logo USA Squad"
-  style="width:32px;height:32px;flex:none"></span>
-              <b>USA Squad</b>
-            </div>
+          <article class="match-result">
+            <div class="match-result__main">
+              <div class="match-team">
+                <span class="lg lgl match-team__logo" role="img" aria-label="Logo USA Squad"></span>
+                <b class="match-team__name">USA SQUAD</b>
+              </div>
 
-            <div style="text-align:center;white-space:nowrap">
-              <b class="sc">${match.usa_score} - ${match.opponent_score}</b>
-              <div>
-                <span class="tag" style="color:${badgeColor}">
-                  ${esc(match.result)}
-                </span>
+              <div class="match-score">
+                <b class="sc">${esc(match.usa_score)} - ${esc(match.opponent_score)}</b>
+                <span class="tag match-score__tag" style="color:${badgeColor};border-color:${badgeColor}">${esc(match.result)}</span>
+              </div>
+
+              <div class="match-team match-team--right">
+                <b class="match-team__name">${esc(match.opponent)}</b>
+                ${opponentLogo}
               </div>
             </div>
-
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <b>${esc(match.opponent)}</b>
-              ${opponentLogo
-                ? `<img src="${opponentLogo}" alt="" style="width:32px;height:32px;object-fit:contain">`
-                : ""}
+            <div class="match-result__meta">
+              <span>${esc(match.match_type)}</span>
+              <span>${esc(date)}</span>
             </div>
-
-            <small style="grid-column:1/-1">
-              ${esc(match.match_type)} • ${esc(date)}
-            </small>
-          </div>
+          </article>
         `;
       }).join("");
     }
