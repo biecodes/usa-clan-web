@@ -104,8 +104,17 @@ function note(t){
 
 var ROSTER = [];
 var ROSTER_LOADED = false;
+var rosterQuery = "";
+function skeletonCards(n){
+  var one = '<div class="card pl skeleton-card" aria-hidden="true">' +
+    '<div class="skeleton sk-photo"></div>' +
+    '<div class="skeleton sk-line sk-title"></div>' +
+    '<div class="skeleton sk-line sk-sub"></div>' +
+  '</div>';
+  return '<span class="visually-hidden" role="status">Memuat data anggota...</span>' + new Array(n + 1).join(one);
+}
 function loadRoster(){
-  $("players").innerHTML = note("Memuat data anggota...");
+  $("players").innerHTML = skeletonCards(10);
 
   fetch("/api/public/members")
     .then(function(response){
@@ -132,7 +141,8 @@ function drawRoster(){
   $("rt").textContent = "Susunan — " + cur;
 
   if(!ROSTER_LOADED){
-    $("players").innerHTML = note("Memuat data anggota...");
+    $("players").innerHTML = skeletonCards(10);
+    $("rosterCount").textContent = "";
     return;
   }
 
@@ -187,8 +197,29 @@ var filtered = ROSTER.filter(function(member){
   return getPriority(a) - getPriority(b);
 });
   }
+  var total = filtered.length;
+  var q = rosterQuery.trim().toLowerCase();
+
+  if(q){
+    filtered = filtered.filter(function(member){
+      var haystack = [
+        member.game_nick,
+        (member.managementRoles || []).join(" "),
+        (member.gameRoles || []).map(function(r){ return r.category + " " + r.role; }).join(" "),
+        (member.categories || []).join(" ")
+      ].join(" ").toLowerCase();
+      return haystack.indexOf(q) !== -1;
+    });
+  }
+
+  $("rosterCount").textContent = q
+    ? filtered.length + " dari " + total + " anggota"
+    : total + " anggota";
+
   if(!filtered.length){
-    $("players").innerHTML = note("Belum ada anggota pada kategori ini.");
+    $("players").innerHTML = note(q
+      ? 'Tidak ada anggota yang cocok dengan "' + esc(rosterQuery.trim()) + '".'
+      : "Belum ada anggota pada kategori ini.");
     return;
   }
 
@@ -206,6 +237,10 @@ $("tabs").addEventListener("click",function(e){
     cur=n;
     drawRoster();
   }
+});
+$("rosterSearch").addEventListener("input",function(e){
+  rosterQuery = e.target.value;
+  drawRoster();
 });
 loadRoster();
 

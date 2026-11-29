@@ -43,10 +43,92 @@ async function checkMemberAccess() {
     })[char]);
   }
 
+  function memberSkeletonRows(count) {
+    const row = `
+      <tr class="skeleton-row" aria-hidden="true">
+        <td><span class="skeleton sk-line"></span></td>
+        <td><span class="skeleton sk-line"></span></td>
+        <td><span class="skeleton sk-line"></span></td>
+        <td><span class="skeleton sk-line"></span></td>
+        <td><span class="skeleton sk-line sk-short"></span></td>
+        <td><span class="skeleton sk-btn"></span> <span class="skeleton sk-btn"></span></td>
+      </tr>`;
+    return row.repeat(count);
+  }
+
+  function renderMembers() {
+    const list = document.getElementById("memberList");
+    const total = document.getElementById("total");
+    const query = document.getElementById("memberSearch").value.trim().toLowerCase();
+
+    const visible = !query ? membersData : membersData.filter(member =>
+      [
+        member.game_nick,
+        member.full_name,
+        member.uid,
+        member.status,
+        (member.categories || []).join(" ")
+      ].join(" ").toLowerCase().includes(query)
+    );
+
+    total.textContent = query
+      ? `Menampilkan ${visible.length} dari ${membersData.length} anggota`
+      : `Total anggota: ${membersData.length}`;
+
+    if (membersData.length === 0) {
+      list.innerHTML = `
+        <tr>
+          <td colspan="6" class="empty">
+            Belum ada anggota terdaftar.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    if (visible.length === 0) {
+      list.innerHTML = `
+        <tr>
+          <td colspan="6" class="empty">
+            Tidak ada anggota yang cocok dengan "${escapeHTML(query)}".
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    list.innerHTML = visible.map(member => `
+      <tr>
+        <td>${escapeHTML(member.game_nick)}</td>
+        <td>${escapeHTML(member.full_name)}</td>
+        <td>${escapeHTML(member.uid)}</td>
+        <td>${member.categories.map(escapeHTML).join(", ")}</td>
+        <td>${escapeHTML(member.status)}</td>
+        <td>
+          <button
+            type="button"
+            onclick="editMember(${Number(member.id)})"
+            class="secondary"
+          >Edit</button>
+
+          <button
+            type="button"
+            onclick="deleteMember(${Number(member.id)})"
+            class="danger"
+          >Hapus</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  document.getElementById("memberSearch").addEventListener("input", renderMembers);
+
   async function loadMembers() {
     const list = document.getElementById("memberList");
     const total = document.getElementById("total");
     const message = document.getElementById("message");
+
+    list.innerHTML = memberSkeletonRows(6);
 
     try {
       const response = await fetch("/api/admin/members");
@@ -62,44 +144,11 @@ async function checkMemberAccess() {
       }
 
       membersData = data.members;
-      total.textContent = `Total anggota: ${data.total}`;
       message.textContent = "";
-
-      if (membersData.length === 0) {
-        list.innerHTML = `
-          <tr>
-            <td colspan="6" class="empty">
-              Belum ada anggota terdaftar.
-            </td>
-          </tr>
-        `;
-        return;
-      }
-
-      list.innerHTML = membersData.map(member => `
-        <tr>
-          <td>${escapeHTML(member.game_nick)}</td>
-          <td>${escapeHTML(member.full_name)}</td>
-          <td>${escapeHTML(member.uid)}</td>
-          <td>${member.categories.map(escapeHTML).join(", ")}</td>
-          <td>${escapeHTML(member.status)}</td>
-          <td>
-            <button
-              type="button"
-              onclick="editMember(${Number(member.id)})"
-              class="secondary"
-            >Edit</button>
-
-            <button
-              type="button"
-              onclick="deleteMember(${Number(member.id)})"
-              class="danger"
-            >Hapus</button>
-          </td>
-        </tr>
-      `).join("");
+      renderMembers();
 
     } catch (error) {
+      total.textContent = "";
       message.textContent = error.message;
       list.innerHTML = `
         <tr>
