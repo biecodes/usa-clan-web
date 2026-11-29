@@ -169,7 +169,7 @@ async function checkMemberAccess() {
       !selected.includes("Management");
 
     document.getElementById("compeRoleBox").hidden =
-      !selected.includes("Compe");
+      !(selected.includes("Competitive") || selected.includes("Compe"));
 
     document.getElementById("casualRoleBox").hidden =
       !selected.includes("Casual");
@@ -178,7 +178,7 @@ async function checkMemberAccess() {
       document.getElementById("managementRole").value = "";
     }
 
-    if (!selected.includes("Compe")) {
+    if (!(selected.includes("Competitive") || selected.includes("Compe"))) {
       document.querySelectorAll('input[name="compe_roles"]')
         .forEach(input => input.checked = false);
     }
@@ -248,7 +248,7 @@ async function checkMemberAccess() {
 
     document.querySelectorAll('input[name="compe_roles"]').forEach(input => {
       input.checked = (member.gameRoles || []).some(
-        role => role.category === "Compe" && role.role === input.value
+        role => (role.category === "Competitive" || role.category === "Compe") && role.role === input.value
       );
     });
 
@@ -347,8 +347,8 @@ async function checkMemberAccess() {
         throw new Error("Pilih jabatan Management.");
       }
 
-      if (categories.includes("Compe") && !compeRoles.length) {
-        throw new Error("Pilih minimal satu role Compe.");
+      if ((categories.includes("Competitive") || categories.includes("Compe")) && !compeRoles.length) {
+        throw new Error("Pilih minimal satu role Competitive.");
       }
 
       if (categories.includes("Casual") && !casualRoles.length) {

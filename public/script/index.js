@@ -151,7 +151,7 @@ var filtered = ROSTER.filter(function(member){
     return member.categories.includes("Management");
 
   if(cur === "Kompetitif")
-    return member.categories.includes("Compe");
+    return member.categories.includes("Competitive") || member.categories.includes("Compe");
 
   if(cur === "Casual")
     return member.categories.includes("Casual");
@@ -172,7 +172,7 @@ var filtered = ROSTER.filter(function(member){
       "Co-Founder",
       "General Manager",
       "Casual Division Manager",
-      "Admin Compe",
+      "Admin Competitive",
       "Business & Finance Manager",
       "Broadcast & Production Manager",
       "League Operation",
@@ -481,21 +481,13 @@ async function loadPublicNews() {
 
 function memberRoleLines(member) {
   var lines = [];
-  (member.managementRoles || []).forEach(function(r) { if (r) lines.push(String(r).toUpperCase()); });
-  var grouped = {};
+  (member.managementRoles || []).forEach(function(r) {
+    var val = String(r || "").trim().toUpperCase();
+    if (val && lines.indexOf(val) === -1) lines.push(val);
+  });
   (member.gameRoles || []).forEach(function(item) {
-    var cat = item.category || "Other";
-    var role = item.role;
-    if (!role) return;
-    if (cat === "Deto") cat = "Detonation";
-    if (!grouped[cat]) grouped[cat] = [];
-    if (grouped[cat].indexOf(role) === -1) grouped[cat].push(role);
-  });
-  Object.keys(grouped).forEach(function(cat) {
-    lines.push(cat.toUpperCase() + ": " + grouped[cat].join(" - ").toUpperCase());
-  });
-  (member.categories || []).forEach(function(cat) {
-    if ((cat === "Detonation" || cat === "Operations") && !grouped[cat]) lines.push(cat.toUpperCase());
+    var val = String(item.role || "").trim().toUpperCase();
+    if (val && lines.indexOf(val) === -1) lines.push(val);
   });
   return lines.length ? lines : ["MEMBER"];
 }
@@ -528,31 +520,32 @@ async function downloadMemberCard(memberId) {
     canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext("2d");
 
-    // background - web theme: dark base + red accent
+    // background - web theme: white header + dark body + red accent
     ctx.fillStyle = "#171717"; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#111111"; ctx.fillRect(0, 90, W, H - 90);
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, W, 96);
+    ctx.fillStyle = "#111111"; ctx.fillRect(0, 96, W, H - 96);
     ctx.fillStyle = "#C90000"; ctx.fillRect(0, 0, W, 8);
     ctx.fillStyle = "#C90000"; ctx.fillRect(0, H - 8, W, 8);
     ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
-    ctx.strokeRect(18, 18, W - 36, H - 36);
+    ctx.strokeRect(18, 104, W - 36, H - 122);
 
     // header: logo + clan + member card
     var logo = await loadImageForCanvas("/assets/logo.webp");
-    var hx = pad, hy = 28;
-    if (logo) ctx.drawImage(logo, hx, hy, 44, 44);
-    else { ctx.fillStyle = "#C90000"; ctx.fillRect(hx, hy, 44, 44); }
+    var hx = pad, hy = 24;
+    if (logo) ctx.drawImage(logo, hx, hy, 52, 52);
+    else { ctx.fillStyle = "#C90000"; ctx.fillRect(hx, hy, 52, 52); }
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#FFFFFF"; ctx.font = "900 34px Inter, Arial, sans-serif";
-    ctx.fillText("USA SQUAD", hx + 58, hy + 14);
-    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 14px Inter, Arial, sans-serif";
-    ctx.fillText("UNITED SQUAD ALLIANCE", hx + 58, hy + 36);
+    ctx.fillStyle = "#171717"; ctx.font = "900 34px Inter, Arial, sans-serif";
+    ctx.fillText("USA SQUAD", hx + 66, hy + 16);
+    ctx.fillStyle = "#525252"; ctx.font = "700 14px Inter, Arial, sans-serif";
+    ctx.fillText("URANG SUNDA ASLI", hx + 66, hy + 38);
     ctx.textAlign = "right";
     ctx.fillStyle = "#C90000"; ctx.font = "800 20px Inter, Arial, sans-serif";
-    ctx.fillText("MEMBER CARD", W - pad, hy + 22);
+    ctx.fillText("MEMBER CARD", W - pad, hy + 26);
     ctx.textAlign = "left"; ctx.textBaseline = "top";
 
     // photo panel
-    var px = pad, py = 108, pw = 390, ph = H - 108 - 34;
+    var px = pad, py = 114, pw = 390, ph = H - 114 - 34;
     ctx.fillStyle = "#232323"; ctx.fillRect(px, py, pw, ph);
     ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.strokeRect(px, py, pw, ph);
     var photoSrc = member.photo_url ? "/media/" + encodeURIComponent(member.photo_url) : "";
@@ -585,12 +578,20 @@ async function downloadMemberCard(memberId) {
     ctx.fillStyle = "#FFFFFF"; ctx.font = "700 34px Inter, Arial, sans-serif";
     ctx.fillText(member.uid ? String(member.uid) : "-", ix, iy + 154, maxW);
 
+    var categoryText = (member.categories && member.categories.length)
+      ? member.categories.map(function(c){ return String(c).toUpperCase(); }).join(" / ")
+      : "MEMBER";
     ctx.fillStyle = "#A3A3A3"; ctx.font = "700 15px Inter, Arial, sans-serif";
-    ctx.fillText("ROLE", ix, iy + 220);
+    ctx.fillText("CATEGORY", ix, iy + 220);
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "700 26px Inter, Arial, sans-serif";
+    ctx.fillText(categoryText, ix, iy + 246, maxW);
+
+    ctx.fillStyle = "#A3A3A3"; ctx.font = "700 15px Inter, Arial, sans-serif";
+    ctx.fillText("ROLE", ix, iy + 300);
     var roles = memberRoleLines(member);
-    ctx.fillStyle = "#FFFFFF"; ctx.font = "700 24px Inter, Arial, sans-serif";
-    var ry = iy + 248, lineH = 34;
-    roles.slice(0, 6).forEach(function(line) {
+    ctx.fillStyle = "#FFFFFF"; ctx.font = "700 22px Inter, Arial, sans-serif";
+    var ry = iy + 326, lineH = 30;
+    roles.slice(0, 5).forEach(function(line) {
       var words = String(line).split(" "), cur = "";
       words.forEach(function(w) {
         var test = cur ? cur + " " + w : w;

@@ -1234,7 +1234,7 @@ console.log("CREATIVE DEBUG:", {
 
           const validCategories = [
          "Management",
-         "Compe",
+         "Competitive",
          "Casual",
          "Detonation",
          "Operations"
@@ -1279,7 +1279,7 @@ const validGameRoles = [
           }
 
           if (
-            categories.includes("Compe") &&
+            categories.includes("Competitive") &&
             (
               compeRoles.length === 0 ||
               compeRoles.some(role => !validGameRoles.includes(role)) ||
@@ -1288,7 +1288,7 @@ const validGameRoles = [
           ) {
             return json({
               success: false,
-              message: "Role Compe tidak valid"
+              message: "Role Competitive tidak valid"
             }, 400);
           }
 
@@ -1308,7 +1308,7 @@ const validGameRoles = [
 
           if (
             !categories.includes("Management") && managementRole ||
-            !categories.includes("Compe") && compeRoles.length ||
+            !categories.includes("Competitive") && compeRoles.length ||
             !categories.includes("Casual") && casualRoles.length
           ) {
             return json({
@@ -1323,7 +1323,7 @@ const validGameRoles = [
               "Co-Founder",
               "General Manager",
               "Casual Division Manager",
-              "Admin Compe",
+              "Admin Competitive",
               "Secretary",
               "Coach",
               "Analyst",
@@ -1377,7 +1377,7 @@ const validGameRoles = [
             statements.push(
               env.DB.prepare(
                 "INSERT INTO member_game_roles (member_id, category, role) VALUES (?, ?, ?)"
-              ).bind(memberId, "Compe", role)
+              ).bind(memberId, "Competitive", role)
             );
           }
 
@@ -1439,7 +1439,7 @@ const validGameRoles = [
 
           const validCategories = [
             "Management",
-            "Compe",
+            "Competitive",
             "Casual",
             "Detonation",
             "Operations"
@@ -1457,7 +1457,7 @@ const validGameRoles = [
             "Co-Founder",
             "General Manager",
             "Casual Division Manager",
-            "Admin Compe",
+            "Admin Competitive",
             "Secretary",
             "Coach",
             "Analyst",
@@ -1513,7 +1513,7 @@ const validGameRoles = [
           }
 
           if (
-            categories.includes("Compe") &&
+            categories.includes("Competitive") &&
             (
               compeRoles.length === 0 ||
               compeRoles.some(role => !validGameRoles.includes(role)) ||
@@ -1522,7 +1522,7 @@ const validGameRoles = [
           ) {
             return json({
               success: false,
-              message: "Role Compe tidak valid"
+              message: "Role Competitive tidak valid"
             }, 400);
           }
 
@@ -1541,7 +1541,7 @@ const validGameRoles = [
           }
 
           if (
-            !categories.includes("Compe") && compeRoles.length ||
+            !categories.includes("Competitive") && compeRoles.length ||
             !categories.includes("Casual") && casualRoles.length
           ) {
             return json({
@@ -1615,7 +1615,7 @@ const validGameRoles = [
             statements.push(
               env.DB.prepare(
                 "INSERT INTO member_game_roles (member_id, category, role) VALUES (?, ?, ?)"
-              ).bind(memberId, "Compe", role)
+              ).bind(memberId, "Competitive", role)
             );
           }
 

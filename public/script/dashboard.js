@@ -39,7 +39,7 @@ console.log("DATA MEMBER DASHBOARD:", members);
       ).length;
 
       const compe = members.filter(
-        member => member.categories?.includes("Compe")
+        member => member.categories?.includes("Competitive") || member.categories?.includes("Compe")
       ).length;
 
       const casual = members.filter(
