@@ -56,6 +56,69 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
+function escapeMeta(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+async function newsShareMeta(request, env, rawId) {
+  const id = String(rawId == null ? "" : rawId).trim();
+  if (!/^\d+$/.test(id)) return null;
+
+  const item = await env.DB.prepare(`
+    SELECT id, title, excerpt, content, image_key
+    FROM news
+    WHERE id = ? AND status = 'Published'
+  `).bind(id).first();
+  if (!item) return null;
+
+  const origin = new URL(request.url).origin;
+  const canonical = new URL("/", origin);
+  canonical.searchParams.set("news", String(item.id));
+
+  const description = cleanText(String(item.excerpt || item.content || ""), 160) ||
+    "Baca berita terbaru USA Squad.";
+  const imageKey = String(item.image_key || "").trim();
+  const image = new URL(
+    imageKey ? "/media/" + encodeURIComponent(imageKey) : "/assets/logo.webp",
+    origin
+  ).toString();
+
+  return {
+    title: cleanText(String(item.title || "Berita USA Squad"), 120) + " | USA SQUAD",
+    description,
+    image,
+    url: canonical.toString()
+  };
+}
+
+function injectNewsMeta(html, meta) {
+  const tags = [
+    '<meta name="description" content="' + escapeMeta(meta.description) + '">',
+    '<meta property="og:type" content="article">',
+    '<meta property="og:site_name" content="USA SQUAD">',
+    '<meta property="og:title" content="' + escapeMeta(meta.title) + '">',
+    '<meta property="og:description" content="' + escapeMeta(meta.description) + '">',
+    '<meta property="og:url" content="' + escapeMeta(meta.url) + '">',
+    '<meta property="og:image" content="' + escapeMeta(meta.image) + '">',
+    '<meta property="og:image:secure_url" content="' + escapeMeta(meta.image) + '">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:title" content="' + escapeMeta(meta.title) + '">',
+    '<meta name="twitter:description" content="' + escapeMeta(meta.description) + '">',
+    '<meta name="twitter:image" content="' + escapeMeta(meta.image) + '">',
+    "<title>" + escapeMeta(meta.title) + "</title>"
+  ].join("\n");
+
+  return html
+    .replace(/<meta name="description"[^>]*>\s*/i, "")
+    .replace(/<meta[^>]+(?:property|name)="(?:og:[^"]+|twitter:[^"]+)"[^>]*>\s*/gi, "")
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace("</head>", tags + "\n</head>");
+}
+
 function getCookie(request, name) {
   const cookies = request.headers.get("Cookie") || "";
   const item = cookies.split(";").map(v => v.trim())
@@ -4453,7 +4516,36 @@ if (
       }
     }
 
-    // Website utama
+    // Website utama — metadata khusus agar pratinjau tautan berita memakai thumbnail
+    if (
+      request.method === "GET" &&
+      (url.pathname === "/" || url.pathname === "/index.html") &&
+      url.searchParams.has("news")
+    ) {
+      try {
+        const meta = await newsShareMeta(request, env, url.searchParams.get("news"));
+        const assetRequest = new Request(new URL(url.pathname, request.url).toString(), {
+          method: "GET",
+          headers: request.headers
+        });
+        const response = await env.ASSETS.fetch(assetRequest);
+
+        if (meta && response.ok) {
+          const html = await response.text();
+          const headers = new Headers(response.headers);
+          headers.set("Cache-Control", "public, max-age=300, must-revalidate");
+          return new Response(injectNewsMeta(html, meta), {
+            status: response.status,
+            statusText: response.statusText,
+            headers
+          });
+        }
+        return response;
+      } catch (error) {
+        console.error("NEWS SHARE META ERROR:", error?.stack || error?.message || error);
+      }
+    }
+
     return env.ASSETS.fetch(request);
   }
 };

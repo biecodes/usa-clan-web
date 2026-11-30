@@ -17,7 +17,7 @@
 
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/public.css?v=20261130c">
+<link rel="stylesheet" href="/styles/public.css?v=20261130d">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="public-body">
@@ -364,8 +364,16 @@
       <h3 id="newsModalTitle"></h3>
       <small id="newsModalDate" class="news-modal__date"></small>
       <div id="newsModalContent" class="news-modal__content"></div>
+      <div id="newsShareBox" class="news-share" hidden>
+        <img id="newsShareThumb" class="news-share__thumb" src="" alt="Thumbnail berita" hidden>
+        <div class="news-share__info">
+          <span class="eyebrow">Pratinjau tautan</span>
+          <input id="newsShareUrl" class="news-share__url" type="text" readonly aria-label="Tautan berita">
+          <span class="note">Thumbnail otomatis muncul saat tautan dibagikan.</span>
+        </div>
+      </div>
       <div class="news-modal__actions">
-        <button type="button" class="btn btn--sm" id="newsModalShare">SALIN LINK</button>
+        <button type="button" class="btn btn--sm" id="newsModalShare">BAGIKAN LINK</button>
       </div>
     </div>
   </div>
@@ -386,7 +394,7 @@
 </div>
 
 <script src="/script/index.js"></script>
-<script src="/script/event.js?v=20261130c"></script>
+<script src="/script/event.js?v=20261130d"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>
