@@ -317,12 +317,32 @@ loadNextMatch();
 /* Berita publik dari database */
 var PUBLIC_NEWS = [];
 var shareButtonTimer = null;
+var NEWS_SHARE_FILE = null;
 
 function newsShareURL(newsId) {
   var url = new URL(window.location.href);
   url.searchParams.set("news", String(newsId));
   url.hash = "home";
   return url.toString();
+}
+
+async function prepareNewsShareFile(item) {
+  NEWS_SHARE_FILE = null;
+  if (!item || !item.image_key) return;
+  if (typeof navigator.canShare !== "function" || typeof File === "undefined") return;
+
+  try {
+    var response = await fetch("/media/" + encodeURIComponent(item.image_key));
+    if (!response.ok) return;
+    var blob = await response.blob();
+    var type = blob.type || "image/jpeg";
+    var ext = (type.split("/")[1] || "jpg").split(";")[0];
+    if (ext === "jpeg") ext = "jpg";
+    var file = new File([blob], "berita-" + item.id + "." + ext, { type: type });
+    if (navigator.canShare({ files: [file] })) NEWS_SHARE_FILE = file;
+  } catch (e) {
+    NEWS_SHARE_FILE = null;
+  }
 }
 
 async function copyTextToClipboard(text) {
@@ -379,20 +399,38 @@ async function shareNewsLink(newsId, btn) {
   var url = newsShareURL(newsId);
   showNewsSharePreview(item, url);
 
+  var shareData = {
+    title: item && item.title ? item.title : "Berita USA Squad",
+    text: item && item.excerpt ? item.excerpt : "Baca berita ini dari USA Squad.",
+    url: url
+  };
+  if (NEWS_SHARE_FILE) shareData.files = [NEWS_SHARE_FILE];
+
+  var shared = false;
+  var cancelled = false;
   var copied = false;
-  try {
-    copied = await copyTextToClipboard(url);
-  } catch (e) {
-    copied = false;
+
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      shared = true;
+    } catch (e) {
+      if (e && e.name === "AbortError") cancelled = true;
+    }
   }
-  if (!copied) {
-    window.prompt("Tautan berita:", url);
-    return;
+
+  if (!shared && !cancelled) {
+    try {
+      copied = await copyTextToClipboard(url);
+    } catch (e) {
+      copied = false;
+    }
+    if (!copied) window.prompt("Tautan berita:", url);
   }
 
   if (btn) {
     if (!btn.dataset.shareLabel) btn.dataset.shareLabel = btn.textContent;
-    btn.textContent = "✈️ TERSALIN";
+    btn.textContent = shared ? "✈️ TERBAGIKAN" : (copied ? "✈️ TERSALIN" : "✈️ BAGIKAN");
     if (shareButtonTimer) window.clearTimeout(shareButtonTimer);
     shareButtonTimer = window.setTimeout(function() {
       btn.textContent = btn.dataset.shareLabel || "✈️ BAGIKAN";
@@ -404,6 +442,9 @@ function openNewsModal(newsId, opts) {
   var item = PUBLIC_NEWS.find(function(n) { return String(n.id) === String(newsId); });
   var modal = $("newsModal");
   if (!item || !modal) return;
+
+  NEWS_SHARE_FILE = null;
+  prepareNewsShareFile(item);
 
   var image = $("newsModalImage");
   if (item.image_key) {
