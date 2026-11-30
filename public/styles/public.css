@@ -400,6 +400,8 @@ a.kc:hover { background: var(--color-black); color: var(--color-white); }
 .news-share__thumb { width: 72px; height: 72px; object-fit: cover; background: var(--color-white); }
 .news-share__info { display: grid; gap: 4px; min-width: 0; }
 .news-share__title { display: block; font: 700 13px/1.4 var(--font-body); color: var(--color-black); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news-share__link { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-red); text-decoration: none; }
+.news-share__link:hover { text-decoration: underline; }
 
 /* ---------- Event ---------- */
 .event-header .eyebrow { color: var(--color-white); }
