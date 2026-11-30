@@ -27,7 +27,6 @@
     bracket: {},
     champion: null,
     counts: {},
-    drawPreview: null,
     editingTeamId: null,
     pendingLogoKey: "",
     logoFile: null,
@@ -435,21 +434,18 @@
     return players;
   }
 
-  /* ---------- Pengocokan grup ---------- */
+  /* ---------- Slot grup ---------- */
 
-  function validateSlots(slots, requireFull) {
+  function validateSlots(slots) {
     if (!Array.isArray(slots)) {
       throw new Error("Data slot tidak valid.");
     }
-    if (requireFull && slots.length !== 32) {
-      throw new Error(
-        "Harus ada tepat 32 tim yang ditempatkan. Saat ini: " + slots.length + " tim."
-      );
+    if (slots.length > 32) {
+      throw new Error("Slot tidak boleh lebih dari 32.");
     }
 
     var teamIds = {};
     var occupied = {};
-    var perGroup = {};
 
     slots.forEach(function (slot) {
       if (!slot.team_id) {
@@ -472,19 +468,7 @@
         throw new Error("Slot " + key + " ditempati oleh lebih dari satu tim.");
       }
       occupied[key] = true;
-      perGroup[slot.group_code] = (perGroup[slot.group_code] || 0) + 1;
     });
-
-    if (requireFull) {
-      GROUPS.forEach(function (group) {
-        if ((perGroup[group] || 0) !== 4) {
-          throw new Error(
-            "Grup " + group + " harus berisi tepat 4 tim. Saat ini: " +
-              (perGroup[group] || 0) + " tim."
-          );
-        }
-      });
-    }
 
     return slots.map(function (slot) {
       return {
@@ -502,9 +486,7 @@
     badge.classList.toggle("locked", locked);
 
     $("saveSlotsBtn").disabled = locked;
-    $("randomizeBtn").disabled = locked || !state.teams.length;
-    $("rerollBtn").disabled = locked || !state.drawPreview;
-    $("confirmDrawBtn").disabled = locked || !state.drawPreview;
+    $("confirmDrawBtn").disabled = locked;
     $("unlockBtn").disabled = !locked;
 
     var selects = $("slotsList").querySelectorAll("select");
@@ -561,62 +543,6 @@
     });
 
     applyLockState();
-  }
-
-  function renderDrawPreview() {
-    var container = $("drawPreview");
-    container.innerHTML = "";
-    if (!state.drawPreview || !state.drawPreview.length) {
-      container.appendChild(
-        el("p", { class: "hint", text: "Belum ada hasil undian." })
-      );
-      return;
-    }
-
-    var teamById = {};
-    state.teams.forEach(function (team) {
-      teamById[team.id] = team;
-    });
-
-    var preview = state.drawPreview.slice().sort(function (a, b) {
-      var groupDiff =
-        GROUPS.indexOf(a.group_code) - GROUPS.indexOf(b.group_code);
-      return groupDiff || Number(a.slot) - Number(b.slot);
-    });
-
-    preview.forEach(function (item) {
-      var team = teamById[item.team_id];
-      container.appendChild(
-        el("div", { class: "draw-item" }, [
-          el("strong", {
-            text: "Grup " + item.group_code + " · Slot " + item.slot
-          }),
-          team ? team.name || "" : "Tim #" + item.team_id
-        ])
-      );
-    });
-  }
-
-  async function randomizeDraw(button) {
-    var message = $("drawMessage");
-    button.disabled = true;
-    try {
-      var data = await request("/api/admin/event/draw/randomize", {
-        method: "POST"
-      });
-      state.drawPreview = data.preview || [];
-      renderDrawPreview();
-      applyLockState();
-      setMessage(
-        message,
-        "Undian acak selesai. Hasil belum disimpan sampai dikunci.",
-        "success"
-      );
-    } catch (error) {
-      setMessage(message, error.message, "error");
-    } finally {
-      applyLockState();
-    }
   }
 
   /* ---------- Jadwal dan skor ---------- */
@@ -1012,12 +938,10 @@
     state.bracket = event.bracket || {};
     state.champion = event.champion || null;
     state.counts = event.counts || {};
-    state.drawPreview = null;
 
     renderSettings();
     renderTeams();
     renderSlots();
-    renderDrawPreview();
     renderMatches();
     renderRanks();
   }
@@ -1253,7 +1177,7 @@
     var button = this;
     button.disabled = true;
     try {
-      var valid = validateSlots(slots, true);
+      var valid = validateSlots(slots);
       await request(
         "/api/admin/event/groups/slots",
         jsonRequest("PUT", { slots: valid })
@@ -1267,21 +1191,10 @@
     }
   });
 
-  $("randomizeBtn").addEventListener("click", function () {
-    randomizeDraw(this);
-  });
-  $("rerollBtn").addEventListener("click", function () {
-    randomizeDraw(this);
-  });
-
   $("confirmDrawBtn").addEventListener("click", async function () {
-    if (!state.drawPreview || !state.drawPreview.length) {
-      setMessage($("drawMessage"), "Lakukan undian acak terlebih dahulu.", "error");
-      return;
-    }
     if (
       !confirm(
-        "Kunci grup berdasarkan undian ini? Perhatikan: penguncian akan MENGHAPUS seluruh skor dan hasil pertandingan yang sudah diisi."
+        "Kunci slot grup yang sudah disimpan? Perhatikan: penguncian akan MENGHAPUS seluruh skor dan hasil pertandingan yang sudah diisi."
       )
     ) {
       return;
@@ -1289,12 +1202,7 @@
     var button = this;
     button.disabled = true;
     try {
-      var slots = validateSlots(state.drawPreview, true);
-      await request(
-        "/api/admin/event/draw/lock",
-        jsonRequest("POST", { slots: slots })
-      );
-      state.drawPreview = null;
+      await request("/api/admin/event/draw/lock", { method: "POST" });
       await loadEventData();
       setMessage($("drawMessage"), "Grup berhasil dikunci.", "success");
     } catch (error) {

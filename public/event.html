@@ -194,12 +194,11 @@
 
     <section class="content">
       <div class="content-header">
-        <h2>Pengocokan Grup</h2>
+        <h2>Slot Grup</h2>
         <span class="status" id="drawStatus">TERBUKA</span>
       </div>
-      <p>Tempatkan 32 tim ke grup A–H (4 tim per grup) secara manual atau melalui undian acak.</p>
+      <p>Isi slot secara manual. Tim yang belum ditempatkan akan tampil sebagai TBA di halaman publik.</p>
 
-      <h3>Penempatan Manual</h3>
       <div class="table-wrap">
         <table>
           <thead>
@@ -217,25 +216,12 @@
 
       <div class="form-actions">
         <button type="button" id="saveSlotsBtn">Simpan Slot</button>
-      </div>
-
-      <div class="message" id="slotsMessage"></div>
-
-      <h3>Pengocokan Acak</h3>
-      <p>Hasil undian hanya berupa pratinjau dan belum disimpan sampai ditekan tombol Konfirmasi &amp; Kunci Grup.</p>
-
-      <div class="form-actions">
-        <button type="button" id="randomizeBtn">Undi Acak</button>
-        <button type="button" class="secondary" id="rerollBtn" disabled>Undi Ulang</button>
-        <button type="button" class="success" id="confirmDrawBtn" disabled>Konfirmasi &amp; Kunci Grup</button>
+        <button type="button" class="success" id="confirmDrawBtn" disabled>Kunci Grup</button>
         <button type="button" class="danger" id="unlockBtn" disabled>Buka Kunci Grup</button>
       </div>
 
+      <div class="message" id="slotsMessage"></div>
       <div class="message" id="drawMessage"></div>
-
-      <div class="draw-preview" id="drawPreview">
-        <p class="hint">Belum ada hasil undian.</p>
-      </div>
     </section>
 
     <section class="content">

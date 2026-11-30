@@ -692,8 +692,6 @@ async function loadEventSnapshot(env, publicOnly = false) {
 
   const published = settingsResult.published === 1;
   const drawLocked = settingsResult.draw_locked === 1;
-  const statusMessage =
-    !published || !drawLocked ? "Menunggu hasil pengocokan grup" : null;
 
   const event = {
     settings: {
@@ -709,17 +707,16 @@ async function loadEventSnapshot(env, publicOnly = false) {
     tiktok_url: settingsResult.tiktok_url || null,
     published,
     draw_locked: drawLocked,
-    status_message: statusMessage,
     counts: { teams: teams.length, groups: config.groups.length },
-    teams: publicOnly && statusMessage ? [] : teams,
+    teams: publicOnly && !published ? [] : teams,
     slots: publicOnly ? [] : slots,
-    groups: publicOnly && statusMessage ? [] : groups,
-    standings: publicOnly && statusMessage ? [] : standings,
-    matches: publicOnly && statusMessage ? [] : matches,
-    bracket: publicOnly && statusMessage
+    groups: publicOnly && !published ? [] : groups,
+    standings: publicOnly && !published ? [] : standings,
+    matches: publicOnly && !published ? [] : matches,
+    bracket: publicOnly && !published
       ? { round_of_16: [], quarterfinal: [], semifinal: [], final: [] }
       : bracket,
-    champion: publicOnly && statusMessage ? null : champion,
+    champion: publicOnly && !published ? null : champion,
     updated_at: settingsResult.updated_at
   };
 
@@ -727,13 +724,12 @@ async function loadEventSnapshot(env, publicOnly = false) {
 }
 
 function validateEventSlots(slots, config) {
-  if (!Array.isArray(slots) || slots.length !== 32) {
-    return "Harus ada tepat 32 slot tim.";
+  if (!Array.isArray(slots) || slots.length > 32) {
+    return "Slot tidak boleh lebih dari 32.";
   }
 
   const seenTeams = new Set();
   const seenSlots = new Set();
-  const counts = {};
 
   for (const item of slots) {
     const teamId = Number(item && item.team_id);
@@ -756,13 +752,6 @@ function validateEventSlots(slots, config) {
 
     seenTeams.add(teamId);
     seenSlots.add(slotKey);
-    counts[group] = (counts[group] || 0) + 1;
-  }
-
-  for (const group of config.groups) {
-    if (counts[group] !== 4) {
-      return `Grup ${group} harus berisi 4 tim.`;
-    }
   }
 
   return null;
@@ -834,37 +823,8 @@ function validatePublish(snapshot) {
   if (!settings.title || !settings.title.trim()) {
     errors.push("Judul event belum diisi.");
   }
-  if (!settings.draw_locked) {
-    errors.push("Hasil pengocokan grup belum dikunci.");
-  }
-  if (snapshot.teams.length !== 32) {
-    errors.push("Jumlah tim harus 32.");
-  }
-  if (snapshot.slots.length !== 32) {
-    errors.push("Slot grup belum lengkap.");
-  }
-
-  snapshot.teams.forEach(team => {
-    if (
-      team.roster.main.length !== 20 ||
-      team.roster.substitute.length !== 5
-    ) {
-      errors.push(`Roster ${team.name} harus 20 utama dan 5 cadangan.`);
-    }
-  });
 
   snapshot.matches.forEach(match => {
-    if (
-      !match.scheduled_at ||
-      !/\+07:00$/.test(match.scheduled_at)
-    ) {
-      errors.push(
-        `Jadwal ${match.stage} #${match.sort_order} belum diisi dengan WIB.`
-      );
-    }
-    if (match.stage === "group" && (!match.team1 || !match.team2)) {
-      errors.push(`Pertandingan grup #${match.sort_order} belum memiliki tim.`);
-    }
     if (
       match.stage !== "group" &&
       match.team1_score !== null &&
@@ -3715,14 +3675,10 @@ if (
             data.slots.map(item => Number(item.team_id))
           );
 
-          if (
-            sentIds.size !== 32 ||
-            sentIds.size !== availableIds.size ||
-            [...sentIds].some(id => !availableIds.has(id))
-          ) {
+          if ([...sentIds].some(id => !availableIds.has(id))) {
             return json({
               success: false,
-              message: "Slot harus memuat ke-32 tim yang tersedia"
+              message: "Tim pada slot tidak ditemukan"
             }, 400);
           }
 
@@ -3744,6 +3700,8 @@ if (
           });
 
           await env.DB.batch(statements);
+          await assignGroupMatchTeams(env);
+          await refreshR16Teams(env, config);
 
           return json({
             success: true,
@@ -3754,59 +3712,6 @@ if (
           return json({
             success: false,
             message: "Gagal menyimpan slot grup"
-          }, 500);
-        }
-      }
-
-      if (
-        url.pathname === `${eventApi}/draw/randomize` &&
-        request.method === "POST"
-      ) {
-        try {
-          const settings = await env.DB.prepare(
-            "SELECT draw_locked, format_config FROM event_settings WHERE id = 1"
-          ).first();
-          const config = parseFormatConfig(settings?.format_config);
-
-          if (settings?.draw_locked === 1) {
-            return json({
-              success: false,
-              message: "Grup sudah dikunci. Buka kunci terlebih dahulu."
-            }, 403);
-          }
-
-          const teams = await env.DB.prepare(
-            "SELECT id FROM event_teams ORDER BY id ASC"
-          ).all();
-
-          if (teams.results.length !== 32) {
-            return json({
-              success: false,
-              message: "Jumlah tim harus 32 sebelum melakukan undian"
-            }, 400);
-          }
-
-          const ids = teams.results.map(row => row.id);
-          for (let index = ids.length - 1; index > 0; index -= 1) {
-            const random = crypto.getRandomValues(new Uint32Array(1))[0];
-            const swapWith = random % (index + 1);
-            const temporary = ids[index];
-            ids[index] = ids[swapWith];
-            ids[swapWith] = temporary;
-          }
-
-          const preview = ids.map((teamId, index) => ({
-            team_id: teamId,
-            group_code: config.groups[Math.floor(index / 4)],
-            slot: (index % 4) + 1
-          }));
-
-          return json({ success: true, preview });
-        } catch (error) {
-          console.error("EVENT RANDOMIZE ERROR:", error?.stack || error?.message || error);
-          return json({
-            success: false,
-            message: "Gagal membuat hasil undian"
           }, 500);
         }
       }
@@ -3850,14 +3755,10 @@ if (
           const availableIds = new Set(teamRows.results.map(row => row.id));
           const sentIds = new Set(slots.map(item => Number(item.team_id)));
 
-          if (
-            sentIds.size !== 32 ||
-            sentIds.size !== availableIds.size ||
-            [...sentIds].some(id => !availableIds.has(id))
-          ) {
+          if ([...sentIds].some(id => !availableIds.has(id))) {
             return json({
               success: false,
-              message: "Slot harus memuat ke-32 tim yang tersedia"
+              message: "Tim pada slot tidak ditemukan"
             }, 400);
           }
 
@@ -3892,14 +3793,14 @@ if (
 
           return json({
             success: true,
-            message: "Hasil pengocokan grup berhasil dikunci",
+            message: "Penempatan grup berhasil dikunci",
             event: await loadEventSnapshot(env)
           });
         } catch (error) {
           console.error("EVENT DRAW LOCK ERROR:", error?.stack || error?.message || error);
           return json({
             success: false,
-            message: "Gagal mengunci hasil pengocokan"
+            message: "Gagal mengunci penempatan grup"
           }, 500);
         }
       }
@@ -4347,6 +4248,13 @@ if (
             message: "Gagal mengembalikan event ke draft"
           }, 500);
         }
+      }
+
+      if (url.pathname === `${eventApi}/draw/randomize`) {
+        return json({
+          success: false,
+          message: "Pengocokan acak tidak tersedia"
+        }, 404);
       }
 
       return json({

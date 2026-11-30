@@ -1,15 +1,15 @@
 (function () {
   "use strict";
 
-  var WAITING = "Menunggu hasil pengocokan grup";
+  var TBA = "TBA";
   var NO_CHAMPION = "Belum ditentukan";
   var GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var TABS = ["schedule", "bracket", "champion", "teams"];
   var STAGES = [
-    { key: "round_of_16", label: "R16" },
-    { key: "quarterfinal", label: "Perempat Final" },
-    { key: "semifinal", label: "Semifinal" },
-    { key: "final", label: "Final" }
+    { key: "round_of_16", label: "R16", count: 8 },
+    { key: "quarterfinal", label: "Perempat Final", count: 4 },
+    { key: "semifinal", label: "Semifinal", count: 2 },
+    { key: "final", label: "Final", count: 1 }
   ];
 
   var STATE = { event: null, tab: "schedule", group: "A", ready: false };
@@ -48,6 +48,7 @@
     var initials = team && typeof team === "object" ? str(team.initials).trim() : "";
     if (initials) return initials;
     var name = teamName(team, fallback);
+    if (name === TBA) return TBA;
     var parts = name.split(/\s+/).filter(Boolean);
     if (parts.length > 1) return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
     return name.slice(0, 2).toUpperCase();
@@ -104,6 +105,7 @@
   function scoreText(match) {
     var first = match ? valueOr(match.team1_score, "-") : "-";
     var second = match ? valueOr(match.team2_score, "-") : "-";
+    if (str(first) === "-" && str(second) === "-") return "-";
     return str(first) + " - " + str(second);
   }
 
@@ -147,6 +149,7 @@
         return match && str(match.group_code).trim().toUpperCase() === code;
       });
     }
+    if (!list.length) return placeholderMatches("group", code, 6);
     return sortedMatches(list);
   }
 
@@ -158,11 +161,17 @@
         return standing && str(standing.group_code).trim().toUpperCase() === code;
       });
     }
-    return list.slice().sort(function (a, b) {
+    if (!list.length) return placeholderStandings(code);
+    var sorted = list.slice().sort(function (a, b) {
       var rank = sortVal(a && a.rank) - sortVal(b && b.rank);
       if (rank !== 0) return rank;
       return sortVal(b && b.points) - sortVal(a && a.points);
     });
+    var placeholders = placeholderStandings(code);
+    while (sorted.length < placeholders.length) {
+      sorted.push(placeholders[sorted.length]);
+    }
+    return sorted;
   }
 
   function allTeams(event) {
@@ -173,6 +182,82 @@
       forEach(arr(group && group.teams), function (team) {
         if (team && typeof team === "object") result.push(team);
       });
+    });
+    return result;
+  }
+
+  function placeholderTeam(group, slot) {
+    return {
+      id: "",
+      name: TBA,
+      initials: TBA,
+      logo_url: "",
+      group_code: group,
+      slot: slot
+    };
+  }
+
+  function placeholderStandings(code) {
+    var rows = [];
+    for (var rank = 1; rank <= 4; rank++) {
+      rows.push({
+        rank: rank,
+        team_id: "",
+        name: TBA,
+        initials: TBA,
+        group_code: code,
+        played: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        score_diff: 0,
+        points: 0
+      });
+    }
+    return rows;
+  }
+
+  function placeholderMatches(stage, code, count) {
+    var rows = [];
+    for (var order = 1; order <= count; order++) {
+      rows.push({
+        id: "",
+        stage: stage,
+        group_code: code || null,
+        sort_order: order,
+        team1: null,
+        team2: null,
+        team1_label: TBA,
+        team2_label: TBA,
+        scheduled_at: null,
+        status: "not_started",
+        team1_score: null,
+        team2_score: null
+      });
+    }
+    return rows;
+  }
+
+  function displayTeams(event) {
+    var bySlot = {};
+    GROUPS.forEach(function (group) {
+      for (var slot = 1; slot <= 4; slot++) {
+        bySlot[group + slot] = placeholderTeam(group, slot);
+      }
+    });
+
+    forEach(allTeams(event), function (team) {
+      if (!team || typeof team !== "object") return;
+      var group = str(team.group_code).trim().toUpperCase();
+      var slot = Number(team.slot);
+      if (GROUPS.indexOf(group) !== -1 && slot >= 1 && slot <= 4) {
+        bySlot[group + slot] = team;
+      }
+    });
+
+    var result = [];
+    GROUPS.forEach(function (group) {
+      for (var slot = 1; slot <= 4; slot++) result.push(bySlot[group + slot]);
     });
     return result;
   }
@@ -196,18 +281,16 @@
     var notice = byId("eventNotice");
     if (!notice) return;
     var text = str(message).trim();
-    setNoteText(notice, text || WAITING);
+    setNoteText(notice, text);
     notice.hidden = !text;
   }
 
   function setPanelStatus(message) {
     var text = str(message).trim();
     forEach(document.querySelectorAll(".event-panel"), function (panel) {
-      var body = panel.querySelector(".event-panel__body");
       var status = panel.querySelector(".event-status");
-      if (body) body.hidden = !!text;
       if (status) {
-        setNoteText(status, text || WAITING);
+        setNoteText(status, text);
         status.hidden = !text;
       }
     });
@@ -244,11 +327,17 @@
   }
 
   function sideHTML(team, label) {
-    var slot = str(label).trim() || (team ? str(team.initials).trim() : "-") || "-";
+    var hasTeam = Boolean(team && str(team.id) !== "");
+    var slot = hasTeam
+      ? str(label).trim() || str(team.initials).trim() || str(team.name).trim() || TBA
+      : TBA;
+    var badge = hasTeam
+      ? teamBadge(team, slot)
+      : '<span class="event-team-badge" aria-hidden="true">TBA</span>';
     return '<div class="event-match__side">' +
       '<span class="event-slot">' + esc(slot) + "</span>" +
-      teamBadge(team, slot) +
-      "<b>" + esc(teamName(team, slot)) + "</b>" +
+      badge +
+      "<b>" + esc(hasTeam ? teamName(team, slot) : TBA) + "</b>" +
       "</div>";
   }
 
@@ -316,11 +405,17 @@
   }
 
   function bracketSide(team, label, winner, score) {
-    var slot = str(label).trim() || (team ? str(team.initials).trim() : "-") || "-";
-    var highlighted = winner && team && str(team.id) === winner;
+    var hasTeam = Boolean(team && str(team.id) !== "");
+    var slot = hasTeam
+      ? str(label).trim() || str(team.initials).trim() || str(team.name).trim() || TBA
+      : TBA;
+    var highlighted = hasTeam && Boolean(winner) && str(team.id) === str(winner);
+    var badge = hasTeam
+      ? teamBadge(team, slot)
+      : '<span class="event-team-badge" aria-hidden="true">TBA</span>';
     return '<div class="event-bracket__side' + (highlighted ? " is-winner" : "") + '">' +
-      teamBadge(team, slot) +
-      "<b>" + esc(teamName(team, slot)) + "</b>" +
+      badge +
+      "<b>" + esc(hasTeam ? teamName(team, slot) : TBA) + "</b>" +
       '<span class="event-bracket__score">' + esc(valueOr(score, "-")) + "</span>" +
       "</div>";
   }
@@ -345,6 +440,7 @@
     var html = '<div class="bracket-scroll"><div class="bracket-grid">';
     forEach(STAGES, function (stage) {
       var matches = sortedMatches(bracket[stage.key]);
+      if (!matches.length) matches = placeholderMatches(stage.key, "", stage.count);
       html += '<section class="event-bracket__col"><h3>' + esc(stage.label) + '</h3><div class="event-bracket__col-body">';
       html += matches.length
         ? matches.map(bracketCard).join("")
@@ -372,20 +468,27 @@
 
   function teamCard(team) {
     var current = team || {};
-    var name = teamName(current, "-");
-    return '<button type="button" class="card event-team-card" data-event-team-id="' + esc(valueOr(current.id, "")) +
-      '" aria-label="Lihat roster ' + esc(name) + '">' +
-      teamBadge(current, current.initials || current.name, true) +
+    var name = teamName(current, TBA);
+    var hasId = current.id != null && str(current.id) !== "";
+    var badge = hasId
+      ? teamBadge(current, current.initials || current.name, true)
+      : '<span class="event-team-badge event-team-badge--lg" aria-hidden="true">TBA</span>';
+    var open = hasId
+      ? '<button type="button" class="card event-team-card" data-event-team-id="' + esc(current.id) +
+        '" aria-label="Lihat roster ' + esc(name) + '">'
+      : '<div class="card event-team-card">';
+    var close = hasId ? "</button>" : "</div>";
+    return open + badge +
       "<b>" + esc(name) + "</b>" +
       '<span class="note">Slot ' + esc(valueOr(current.slot, "-")) + " · Grup " +
       esc(valueOr(current.group_code, "-")) + "</span>" +
-      "</button>";
+      close;
   }
 
   function renderTeams(event) {
     var root = byId("eventTeams");
     if (!root) return;
-    var teams = allTeams(event).filter(function (team) { return team && typeof team === "object"; });
+    var teams = displayTeams(event).filter(function (team) { return team && typeof team === "object"; });
     if (!teams.length) {
       root.innerHTML = '<div class="card"><p class="note">Belum ada tim peserta.</p></div>';
       return;
@@ -540,7 +643,8 @@
     bindTabs();
     bindGroup();
     bindModal();
-    renderStatus(WAITING);
+    renderStatus("");
+    renderData(null);
 
     fetch("/api/public/event", { headers: { Accept: "application/json" } })
       .then(function (response) {
@@ -553,21 +657,10 @@
         }
         STATE.event = data.event;
         renderHeader(STATE.event);
-
-        var message = str(STATE.event.status_message).trim();
-        if (message) {
-          renderStatus(message);
-          return;
-        }
-        if (STATE.event.draw_locked === false || STATE.event.draw_locked === 0 || STATE.event.draw_locked === "0") {
-          renderStatus(WAITING);
-          return;
-        }
         renderData(STATE.event);
       })
       .catch(function (error) {
         console.error("Gagal memuat event:", error);
-        renderStatus("Data event gagal dimuat.");
       });
   }
 
