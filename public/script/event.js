@@ -433,15 +433,35 @@
       "</article>";
   }
 
+  function bracketLinks(stageIndex) {
+    var factor = Math.pow(2, stageIndex - 1);
+    var offsets = [0, 0.5, 1.5];
+    var offset = offsets[stageIndex - 1] || 0;
+    var links = "";
+    for (var index = 0; index < 4 / factor; index++) {
+      var position = offset + (0.5 + 2 * index) * factor;
+      links += '<div class="bracket-link" style="--factor:' + factor +
+        ';top:calc(var(--bracket-head) + var(--card-h) / 2 + var(--step) * ' + position + ')">' +
+        '<span class="bracket-link__in bracket-link__in--top"></span>' +
+        '<span class="bracket-link__v"></span>' +
+        '<span class="bracket-link__in bracket-link__in--bottom"></span>' +
+        '<span class="bracket-link__out"></span>' +
+        "</div>";
+    }
+    return '<div class="bracket-links" aria-hidden="true">' + links + "</div>";
+  }
+
   function renderBracket(event) {
     var root = byId("eventBracket");
     if (!root) return;
     var bracket = event && event.bracket && typeof event.bracket === "object" ? event.bracket : {};
     var html = '<div class="bracket-scroll"><div class="bracket-grid">';
-    forEach(STAGES, function (stage) {
+    forEach(STAGES, function (stage, stageIndex) {
       var matches = sortedMatches(bracket[stage.key]);
       if (!matches.length) matches = placeholderMatches(stage.key, "", stage.count);
-      html += '<section class="event-bracket__col"><h3>' + esc(stage.label) + '</h3><div class="event-bracket__col-body">';
+      if (stageIndex > 0) html += bracketLinks(stageIndex);
+      html += '<section class="event-bracket__col event-bracket__col--' + (stageIndex + 1) + '">' +
+        '<h3>' + esc(stage.label) + '</h3><div class="event-bracket__col-body">';
       html += matches.length
         ? matches.map(bracketCard).join("")
         : '<p class="note">Belum ada pertandingan.</p>';
