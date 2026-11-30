@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLAN USA - Event</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/admin.css">
+  <script>document.documentElement.classList.add("js")</script>
+</head>
+
+<body class="admin-body">
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="brand">CLAN USA</div>
+    <div class="subtitle">ADMIN PANEL</div>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="adminMenu">Menu</button>
+
+    <nav class="menu" id="adminMenu" aria-label="Menu admin">
+      <div class="menu-title">Main Menu</div>
+      <a href="/dashboard.html" data-access="all">Dashboard</a>
+      <a href="/members.html" data-access="all">Anggota</a>
+      <a href="/news.html" data-access="super">News Management</a>
+      <a href="/creative.html" data-access="super">Creative Work</a>
+      <a href="/schedule.html" data-access="super">Jadwal</a>
+      <a href="/event.html" data-access="super">Event</a>
+
+      <div class="menu-title" data-access="super">System</div>
+      <a href="/admin-users.html" data-access="super">Manajemen Admin</a>
+      <a href="#" class="disabled" data-module="Pengaturan" data-access="super">Pengaturan · Segera</a>
+      <a href="#" id="navLogout" data-access="all">Logout</a>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <h1>Event</h1>
+        <div class="welcome">
+          Kelola turnamen USA Road to Glory.
+        </div>
+      </div>
+
+      <div class="admin">
+        <span>Super Admin: <strong id="adminUsername">Memeriksa...</strong></span>
+        <button class="logout" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <div class="message" id="pageMessage" hidden></div>
+
+    <section class="content">
+      <div class="content-header">
+        <h2>Pengaturan Event</h2>
+        <span class="status" id="eventStatus">DRAFT</span>
+      </div>
+      <p>Atur identitas turnamen, tautan media sosial, dan format perhitungan poin.</p>
+
+      <form id="settingsForm">
+        <div class="form-grid">
+
+          <div class="field full">
+            <label for="eventTitle">Judul Event</label>
+            <input type="text" id="eventTitle" maxlength="120" placeholder="USA Road to Glory" required>
+          </div>
+
+          <div class="field">
+            <label for="eventYoutube">Link YouTube</label>
+            <input type="text" id="eventYoutube" maxlength="300" placeholder="https://youtube.com/live/...">
+          </div>
+
+          <div class="field">
+            <label for="eventTiktok">Link TikTok</label>
+            <input type="text" id="eventTiktok" maxlength="300" placeholder="https://tiktok.com/@clanusa">
+          </div>
+
+          <div class="field">
+            <label for="formatWinPoints">Poin Menang</label>
+            <input type="number" id="formatWinPoints" min="0" max="100" value="3">
+          </div>
+
+          <div class="field">
+            <label for="formatDrawPoints">Poin Draw</label>
+            <input type="number" id="formatDrawPoints" min="0" max="100" value="1">
+          </div>
+
+          <div class="field">
+            <label for="formatLossPoints">Poin Kalah</label>
+            <input type="number" id="formatLossPoints" min="0" max="100" value="0">
+          </div>
+
+          <div class="field">
+            <label for="formatAdvance">Maju per Grup</label>
+            <input type="number" id="formatAdvance" min="1" max="4" value="2">
+            <small>Jumlah tim per grup yang melaju ke babak 16 besar.</small>
+          </div>
+
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="saveSettingsBtn">Simpan Pengaturan</button>
+          <button type="button" class="success" id="publishBtn">Publikasikan</button>
+          <button type="button" class="secondary" id="unpublishBtn">Kembali ke Draft</button>
+        </div>
+
+        <div class="message" id="settingsMessage"></div>
+      </form>
+    </section>
+
+    <section class="content">
+      <div class="content-header">
+        <h2>Tim Peserta</h2>
+        <span class="status" id="teamEditStatus">Tambah Tim</span>
+      </div>
+      <p>Tambahkan 32 tim peserta, unggah logo, lalu lengkapi roster tiap tim.</p>
+
+      <form id="teamForm">
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="teamName">Nama Tim</label>
+            <input type="text" id="teamName" maxlength="60" placeholder="Contoh: ALPHA SQUAD" required>
+            <small>Nama tim harus unik.</small>
+          </div>
+
+          <div class="field">
+            <label for="teamLogo">Logo Tim</label>
+            <input type="file" id="teamLogo" accept="image/jpeg,image/png,image/webp">
+            <small>Format JPG, PNG, WEBP. Maksimal 2 MB.</small>
+
+            <div class="preview" id="teamLogoPreviewWrap" hidden>
+              <img id="teamLogoPreview" alt="Preview logo tim">
+              <div class="actions">
+                <button type="button" class="secondary" id="changeLogoBtn">Ganti Logo</button>
+                <button type="button" class="danger" id="removeLogoBtn">Hapus Logo</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="saveTeamBtn">Simpan Tim</button>
+          <button type="button" class="secondary" id="cancelTeamBtn">Batal Edit</button>
+        </div>
+
+        <div class="message" id="teamMessage"></div>
+      </form>
+
+      <h3>Roster Tim</h3>
+      <p>Isi tepat 20 slot main dan 5 slot substitute. Slot yang kosong tidak akan disimpan.</p>
+
+      <div class="roster-grid">
+        <div>
+          <div class="roster-title">Slot Main (20)</div>
+          <div class="roster-list" id="rosterMain"></div>
+        </div>
+        <div>
+          <div class="roster-title">Slot Substitute (5)</div>
+          <div class="roster-list" id="rosterSubstitute"></div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" id="saveRosterBtn">Simpan Roster</button>
+      </div>
+
+      <div class="message" id="rosterMessage"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Logo</th>
+              <th>Nama Tim</th>
+              <th>Grup/Slot</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="teamsList">
+            <tr><td colspan="4" class="empty">Memuat tim...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="message" id="teamsMessage"></div>
+    </section>
+
+    <section class="content">
+      <div class="content-header">
+        <h2>Pengocokan Grup</h2>
+        <span class="status" id="drawStatus">TERBUKA</span>
+      </div>
+      <p>Tempatkan 32 tim ke grup A–H (4 tim per grup) secara manual atau melalui undian acak.</p>
+
+      <h3>Penempatan Manual</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tim</th>
+              <th>Grup</th>
+              <th>Slot</th>
+            </tr>
+          </thead>
+          <tbody id="slotsList">
+            <tr><td colspan="3" class="empty">Memuat tim...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" id="saveSlotsBtn">Simpan Slot</button>
+      </div>
+
+      <div class="message" id="slotsMessage"></div>
+
+      <h3>Pengocokan Acak</h3>
+      <p>Hasil undian hanya berupa pratinjau dan belum disimpan sampai ditekan tombol Konfirmasi &amp; Kunci Grup.</p>
+
+      <div class="form-actions">
+        <button type="button" id="randomizeBtn">Undi Acak</button>
+        <button type="button" class="secondary" id="rerollBtn" disabled>Undi Ulang</button>
+        <button type="button" class="success" id="confirmDrawBtn" disabled>Konfirmasi &amp; Kunci Grup</button>
+        <button type="button" class="danger" id="unlockBtn" disabled>Buka Kunci Grup</button>
+      </div>
+
+      <div class="message" id="drawMessage"></div>
+
+      <div class="draw-preview" id="drawPreview">
+        <p class="hint">Belum ada hasil undian.</p>
+      </div>
+    </section>
+
+    <section class="content">
+      <div class="content-header">
+        <h2>Jadwal &amp; Skor</h2>
+        <span class="hint">Semua waktu menggunakan WIB (UTC+07:00).</span>
+      </div>
+      <p>Isi jadwal dan skor untuk seluruh 63 pertandingan. Skor kosong berarti belum diisi.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Grup/Urutan</th>
+              <th>Pertandingan</th>
+              <th>Tanggal/Jam WIB</th>
+              <th>Status</th>
+              <th>Skor 1</th>
+              <th>Skor 2</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="matchesList">
+            <tr><td colspan="7" class="empty">Memuat pertandingan...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="message" id="matchesMessage"></div>
+    </section>
+
+    <section class="content">
+      <div class="content-header">
+        <h2>Peringkat Grup</h2>
+      </div>
+      <p>
+        Tentukan urutan akhir tiap grup jika terjadi hasil yang sama. Jika dua tim atau lebih memiliki poin,
+        selisih skor, dan skor memasak yang identik, panitia dapat menetapkan peringkat melalui override ini.
+        Peringkat manual akan menggantikan peringkat otomatis.
+      </p>
+
+      <div class="rank-grid" id="rankGroups"></div>
+
+      <div class="message" id="ranksMessage"></div>
+    </section>
+
+  </main>
+</div>
+
+<script src="/script/admin-nav.js"></script>
+<script src="/script/event-admin.js"></script>
+<script src="/script/reveal.js"></script>
+
+</body>
+</html>

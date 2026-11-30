@@ -1,5 +1,5 @@
 /* ====== EDIT DATA DI SINI ====== */
-var CFG={wa: "628212629570",instagram:"",tiktok:"https://www.tiktok.com/@usasquad.id",youtube:"https://www.youtube.com/@USAEsportID"};
+var CFG={wa: "628212629570",instagram:"https://www.instagram.com/usaofficial_my.id?evlk=ZzR6endlOGNsZnlm",tiktok:"https://www.tiktok.com/@usasquad.id",youtube:"https://www.youtube.com/@USAEsportID"};
 var STATS=[]; /* diisi dari backend nanti */
 var DIV={"Delta Force":1,"Multi-game":1};
 var TOTAL=""; /* diisi dari backend nanti */
@@ -25,7 +25,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function $(i){return document.getElementById(i)}
 var names=Object.keys(DIV),cur="Management";
 $("stats").innerHTML=STATS.map(function(s){return '<div class="st"><em>'+esc(s[0])+'</em><b>'+esc(s[1])+'</b><span>'+esc(s[2])+'</span></div>'}).join("");
-$("fl").innerHTML=[["Instagram",CFG.instagram],["TikTok",CFG.tiktok],["YouTube",CFG.youtube]].filter(function(s){return s[1]}).map(function(s){return'<a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+s[0]+'</a>'}).join(" · ");
+$("fl").innerHTML=[["Instagram",CFG.instagram],["TikTok",CFG.tiktok],["YouTube",CFG.youtube]].filter(function(s){return s[1]}).map(function(s){return'<a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+s[0]+'</a>'}).join(" | ");
 var opts=names.map(function(n){return"<option>"+esc(n)+"</option>"}).join("");
 $("j3").innerHTML=opts;$("s3").innerHTML=opts;
 function ini(n){return n.replace(/[^A-Za-z0-9 ]/g,"").split(" ").map(function(w){return w[0]}).join("").slice(0,2).toUpperCase()}
@@ -806,7 +806,7 @@ async function loadRecruitmentStatus() {
 }
 
 loadRecruitmentStatus();
-var ROUTES={"":"landing",awal:"landing",home:"home",team:"team",schedule:"schedule",creative:"creative",merch:"merch",about:"about",join:"join"};
+var ROUTES={"":"landing",awal:"landing",home:"home",team:"team",schedule:"schedule",event:"event",creative:"creative",merch:"merch",about:"about",join:"join"};
 function route(){var k=location.hash.replace("#","");var v=ROUTES[k]||"landing";
  document.querySelectorAll(".view").forEach(function(e){e.classList.toggle("on",e.getAttribute("data-v")===v)});
  document.querySelectorAll("nav a.l,nav a.j").forEach(function(a){a.classList.toggle("act",a.getAttribute("href")==="#"+k)});

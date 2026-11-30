@@ -102,6 +102,785 @@ async function getAdmin(request, env) {
   `).bind(tokenHash, now).first();
 }
 
+/* ==========================================================
+   EVENT: USA ROAD TO GLORY — helper
+   ========================================================== */
+
+function isSuperAdmin(admin) {
+  return Boolean(admin && admin.role === "super_admin");
+}
+
+function clampInt(value, min, max, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(number)));
+}
+
+function cleanText(value, max) {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/\s+/g, " ").slice(0, max);
+}
+
+function validHttpUrl(value) {
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value !== "string") return null;
+
+  const text = value.trim();
+  if (!/^https?:\/\/\S+$/i.test(text)) return null;
+
+  try {
+    const parsed = new URL(text);
+    return parsed.protocol === "http:" || parsed.protocol === "https:"
+      ? text
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function initialsFor(name) {
+  const parts = String(name || "")
+    .replace(/[^A-Za-z0-9 ]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (!parts.length) return "?";
+  return parts.map(part => part[0]).join("").slice(0, 2).toUpperCase();
+}
+
+function mediaUrl(key) {
+  return key ? "/media/" + encodeURIComponent(key) : null;
+}
+
+function teamMini(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    initials: initialsFor(row.name),
+    logo_url: mediaUrl(row.logo_key || null)
+  };
+}
+
+function defaultFormatConfig() {
+  return {
+    groups: ["A", "B", "C", "D", "E", "F", "G", "H"],
+    teams_per_group: 4,
+    win_points: 3,
+    draw_points: 1,
+    loss_points: 0,
+    advance_per_group: 2,
+    r16_pairs: [
+      "A1-B2",
+      "C1-D2",
+      "E1-F2",
+      "G1-H2",
+      "B1-A2",
+      "D1-C2",
+      "F1-E2",
+      "H1-G2"
+    ]
+  };
+}
+
+function parseFormatConfig(raw) {
+  const fallback = defaultFormatConfig();
+  if (!raw) return fallback;
+
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return {
+      groups: fallback.groups,
+      teams_per_group: 4,
+      win_points: clampInt(parsed.win_points, 0, 100, fallback.win_points),
+      draw_points: clampInt(parsed.draw_points, 0, 100, fallback.draw_points),
+      loss_points: clampInt(parsed.loss_points, 0, 100, fallback.loss_points),
+      advance_per_group: 2,
+      r16_pairs: fallback.r16_pairs
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function parseScoreOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 0 || number > 999) return false;
+  return number;
+}
+
+function applyScore(stats, other, score, otherScore, config) {
+  if (!stats || !other || score === null || otherScore === null) return;
+
+  stats.played += 1;
+  other.played += 1;
+  stats.score_for += score;
+  stats.score_against += otherScore;
+  other.score_for += otherScore;
+  other.score_against += score;
+
+  if (score > otherScore) {
+    stats.wins += 1;
+    stats.points += config.win_points;
+    other.losses += 1;
+    other.points += config.loss_points;
+  } else if (score < otherScore) {
+    stats.losses += 1;
+    stats.points += config.loss_points;
+    other.wins += 1;
+    other.points += config.win_points;
+  } else {
+    stats.draws += 1;
+    stats.points += config.draw_points;
+    other.draws += 1;
+    other.points += config.draw_points;
+  }
+
+  stats.score_diff = stats.score_for - stats.score_against;
+  other.score_diff = other.score_for - other.score_against;
+}
+
+function reverseScore(stats, other, score, otherScore, config) {
+  if (!stats || !other || score === null || otherScore === null) return;
+
+  stats.played -= 1;
+  other.played -= 1;
+  stats.score_for -= score;
+  stats.score_against -= otherScore;
+  other.score_for -= otherScore;
+  other.score_against -= score;
+
+  if (score > otherScore) {
+    stats.wins -= 1;
+    stats.points -= config.win_points;
+    other.losses -= 1;
+    other.points -= config.loss_points;
+  } else if (score < otherScore) {
+    stats.losses -= 1;
+    stats.points -= config.loss_points;
+    other.wins -= 1;
+    other.points -= config.win_points;
+  } else {
+    stats.draws -= 1;
+    stats.points -= config.draw_points;
+    other.draws -= 1;
+    other.points -= config.draw_points;
+  }
+
+  stats.score_diff = stats.score_for - stats.score_against;
+  other.score_diff = other.score_for - other.score_against;
+}
+
+function cloneStats(stats) {
+  const clone = {};
+  Object.keys(stats).forEach(id => {
+    clone[id] = { ...stats[id] };
+  });
+  return clone;
+}
+
+function rankStandings(slots, stats, config) {
+  const grouped = {};
+
+  slots.forEach(slot => {
+    const stat = stats[slot.team_id];
+    if (!stat) return;
+    if (!grouped[slot.group_code]) grouped[slot.group_code] = [];
+    grouped[slot.group_code].push(stat);
+  });
+
+  const ranked = [];
+
+  config.groups.forEach(groupCode => {
+    const rows = grouped[groupCode] || [];
+    if (!rows.length) return;
+
+    const manualRows = rows.filter(
+      row => row.manual_rank !== null && row.manual_rank !== undefined
+    );
+    const manualActive =
+      manualRows.length === rows.length && rows.length === config.teams_per_group;
+
+    const ordered = manualActive
+      ? [...rows].sort((a, b) => a.manual_rank - b.manual_rank)
+      : [...rows].sort(
+          (a, b) =>
+            b.wins - a.wins ||
+            b.score_diff - a.score_diff ||
+            b.score_for - a.score_for ||
+            a.slot - b.slot
+        );
+
+    ordered.forEach((row, index) => {
+      ranked.push({
+        group_code: groupCode,
+        rank: index + 1,
+        team_id: row.team_id,
+        name: row.name,
+        initials: initialsFor(row.name),
+        logo_url: mediaUrl(row.logo_key || null),
+        played: row.played,
+        wins: row.wins,
+        draws: row.draws,
+        losses: row.losses,
+        points: row.points,
+        score_for: row.score_for,
+        score_against: row.score_against,
+        score_diff: row.score_diff,
+        manual: manualActive
+      });
+    });
+  });
+
+  return ranked;
+}
+
+function qualifierMapFromStandings(standings, config) {
+  const map = {};
+  standings.forEach(row => {
+    if (row.rank <= config.advance_per_group) {
+      map[`${row.group_code}${row.rank}`] = row.team_id;
+    }
+  });
+  return map;
+}
+
+function qualifierSignature(map) {
+  return Object.keys(map)
+    .sort()
+    .map(key => `${key}:${map[key]}`)
+    .join("|");
+}
+
+async function collectGroupStats(env, config) {
+  const slotsResult = await env.DB.prepare(`
+    SELECT s.group_code, s.slot, s.team_id, s.manual_rank, t.name, t.logo_key
+    FROM event_group_slots s
+    JOIN event_teams t ON t.id = s.team_id
+    ORDER BY s.group_code ASC, s.slot ASC
+  `).all();
+
+  const matchesResult = await env.DB.prepare(`
+    SELECT id, group_code, team1_id, team2_id, team1_score, team2_score, status
+    FROM event_matches
+    WHERE stage = 'group'
+  `).all();
+
+  const stats = {};
+
+  slotsResult.results.forEach(slot => {
+    stats[slot.team_id] = {
+      team_id: slot.team_id,
+      group_code: slot.group_code,
+      slot: slot.slot,
+      name: slot.name,
+      logo_key: slot.logo_key || null,
+      manual_rank:
+        slot.manual_rank === null || slot.manual_rank === undefined
+          ? null
+          : slot.manual_rank,
+      played: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      points: 0,
+      score_for: 0,
+      score_against: 0,
+      score_diff: 0
+    };
+  });
+
+  matchesResult.results.forEach(match => {
+    if (
+      match.team1_score === null ||
+      match.team2_score === null ||
+      !stats[match.team1_id] ||
+      !stats[match.team2_id]
+    ) {
+      return;
+    }
+
+    applyScore(
+      stats[match.team1_id],
+      stats[match.team2_id],
+      match.team1_score,
+      match.team2_score,
+      config
+    );
+  });
+
+  return { slots: slotsResult.results, stats };
+}
+
+async function currentStandings(env, config) {
+  const collected = await collectGroupStats(env, config);
+  return rankStandings(collected.slots, collected.stats, config);
+}
+
+async function refreshR16Teams(env, config) {
+  const standings = await currentStandings(env, config);
+  const qualifiers = qualifierMapFromStandings(standings, config);
+
+  const progressResult = await env.DB.prepare(`
+    SELECT group_code,
+           COUNT(*) AS total,
+           SUM(CASE WHEN status = 'finished' THEN 1 ELSE 0 END) AS finished
+    FROM event_matches
+    WHERE stage = 'group'
+    GROUP BY group_code
+  `).all();
+
+  const progress = {};
+  progressResult.results.forEach(row => {
+    progress[row.group_code] = row;
+  });
+
+  const manualGroups = new Set(
+    standings.filter(row => row.manual).map(row => row.group_code)
+  );
+
+  const finalGroups = new Set();
+  config.groups.forEach(groupCode => {
+    const row = progress[groupCode];
+    if (manualGroups.has(groupCode)) {
+      finalGroups.add(groupCode);
+      return;
+    }
+    if (row && row.total === config.teams_per_group * 3 / 2 && row.finished === row.total) {
+      finalGroups.add(groupCode);
+    }
+  });
+
+  const r16Result = await env.DB.prepare(`
+    SELECT id, team1_slot, team2_slot
+    FROM event_matches
+    WHERE stage = 'round_of_16'
+    ORDER BY sort_order ASC
+  `).all();
+
+  const statements = r16Result.results.map(match => {
+    const team1 = finalGroups.has(String(match.team1_slot || "").charAt(0))
+      ? qualifiers[match.team1_slot] || null
+      : null;
+    const team2 = finalGroups.has(String(match.team2_slot || "").charAt(0))
+      ? qualifiers[match.team2_slot] || null
+      : null;
+
+    return env.DB.prepare(`
+      UPDATE event_matches
+      SET team1_id = ?, team2_id = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(team1, team2, match.id);
+  });
+
+  if (statements.length) await env.DB.batch(statements);
+  return standings;
+}
+
+async function assignGroupMatchTeams(env) {
+  const slotsResult = await env.DB.prepare(`
+    SELECT group_code, slot, team_id FROM event_group_slots
+  `).all();
+
+  const slotMap = {};
+  slotsResult.results.forEach(row => {
+    slotMap[`${row.group_code}${row.slot}`] = row.team_id;
+  });
+
+  const matchesResult = await env.DB.prepare(`
+    SELECT id, team1_slot, team2_slot
+    FROM event_matches
+    WHERE stage = 'group'
+  `).all();
+
+  const statements = matchesResult.results.map(match => {
+    const team1 = slotMap[match.team1_slot] || null;
+    const team2 = slotMap[match.team2_slot] || null;
+
+    return env.DB.prepare(`
+      UPDATE event_matches
+      SET team1_id = ?, team2_id = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(team1, team2, match.id);
+  });
+
+  if (statements.length) await env.DB.batch(statements);
+}
+
+async function resetKnockout(env, options = {}) {
+  const includeR16Teams = Boolean(options.includeR16Teams);
+  const clearRanks = Boolean(options.clearRanks);
+
+  const stages = includeR16Teams
+    ? "'round_of_16','quarterfinal','semifinal','final'"
+    : "'quarterfinal','semifinal','final'";
+
+  const statements = [
+    env.DB.prepare(`
+      UPDATE event_matches
+      SET team1_score = NULL,
+          team2_score = NULL,
+          winner_team_id = NULL,
+          status = 'not_started',
+          team1_id = CASE WHEN stage IN (${stages}) THEN NULL ELSE team1_id END,
+          team2_id = CASE WHEN stage IN (${stages}) THEN NULL ELSE team2_id END,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE stage <> 'group'
+    `)
+  ];
+
+  if (clearRanks) {
+    statements.push(
+      env.DB.prepare("UPDATE event_group_slots SET manual_rank = NULL")
+    );
+  }
+
+  await env.DB.batch(statements);
+}
+
+async function loadEventTeams(env) {
+  const teamsResult = await env.DB.prepare(`
+    SELECT id, name, logo_key
+    FROM event_teams
+    ORDER BY name COLLATE NOCASE ASC
+  `).all();
+
+  const playersResult = await env.DB.prepare(`
+    SELECT team_id, player_type, slot, nickname, role
+    FROM event_team_players
+    ORDER BY team_id ASC, player_type ASC, slot ASC
+  `).all();
+
+  const teams = teamsResult.results.map(row => ({
+    id: row.id,
+    name: row.name,
+    logo_key: row.logo_key || null,
+    logo_url: mediaUrl(row.logo_key || null),
+    initials: initialsFor(row.name),
+    group_code: null,
+    slot: null,
+    manual_rank: null,
+    roster: { main: [], substitute: [] }
+  }));
+
+  const teamMap = {};
+  teams.forEach(team => {
+    teamMap[team.id] = team;
+  });
+
+  playersResult.results.forEach(player => {
+    const team = teamMap[player.team_id];
+    if (!team) return;
+    team.roster[player.player_type === "main" ? "main" : "substitute"].push({
+      slot: player.slot,
+      nickname: player.nickname,
+      role: player.role
+    });
+  });
+
+  return { teams, teamMap };
+}
+
+function eventMatchObject(match, teamMap) {
+  const team1 = match.team1_id ? teamMap[match.team1_id] || null : null;
+  const team2 = match.team2_id ? teamMap[match.team2_id] || null : null;
+
+  return {
+    id: match.id,
+    stage: match.stage,
+    group_code: match.group_code || null,
+    round_number: match.round_number || null,
+    sort_order: match.sort_order,
+    team1: team1 ? teamMini(team1) : null,
+    team2: team2 ? teamMini(team2) : null,
+    team1_label: team1 ? team1.name : match.team1_slot || "TBD",
+    team2_label: team2 ? team2.name : match.team2_slot || "TBD",
+    scheduled_at: match.scheduled_at || null,
+    status: match.status,
+    team1_score:
+      match.team1_score === null || match.team1_score === undefined
+        ? null
+        : match.team1_score,
+    team2_score:
+      match.team2_score === null || match.team2_score === undefined
+        ? null
+        : match.team2_score,
+    winner_id: match.winner_team_id || null,
+    source1_match_id: match.source1_match_id || null,
+    source2_match_id: match.source2_match_id || null
+  };
+}
+
+async function loadEventSnapshot(env, publicOnly = false) {
+  const settingsResult = await env.DB.prepare(`
+    SELECT * FROM event_settings WHERE id = 1
+  `).first();
+
+  if (!settingsResult) {
+    throw new Error("Pengaturan event belum tersedia");
+  }
+
+  const config = parseFormatConfig(settingsResult.format_config);
+  const { teams, teamMap } = await loadEventTeams(env);
+
+  const slotsResult = await env.DB.prepare(`
+    SELECT team_id, group_code, slot, manual_rank
+    FROM event_group_slots
+    ORDER BY group_code ASC, slot ASC
+  `).all();
+
+  const slots = slotsResult.results.map(row => ({
+    team_id: row.team_id,
+    group_code: row.group_code,
+    slot: row.slot,
+    manual_rank:
+      row.manual_rank === null || row.manual_rank === undefined
+        ? null
+        : row.manual_rank
+  }));
+
+  slots.forEach(slot => {
+    const team = teamMap[slot.team_id];
+    if (!team) return;
+    team.group_code = slot.group_code;
+    team.slot = slot.slot;
+    team.manual_rank = slot.manual_rank;
+  });
+
+  const matchesResult = await env.DB.prepare(`
+    SELECT * FROM event_matches
+    ORDER BY
+      CASE stage
+        WHEN 'group' THEN 1
+        WHEN 'round_of_16' THEN 2
+        WHEN 'quarterfinal' THEN 3
+        WHEN 'semifinal' THEN 4
+        ELSE 5
+      END ASC,
+      group_key ASC,
+      sort_order ASC
+  `).all();
+
+  const matches = matchesResult.results.map(match =>
+    eventMatchObject(match, teamMap)
+  );
+
+  const standings = await currentStandings(env, config);
+
+  const bracket = {
+    round_of_16: matches.filter(match => match.stage === "round_of_16"),
+    quarterfinal: matches.filter(match => match.stage === "quarterfinal"),
+    semifinal: matches.filter(match => match.stage === "semifinal"),
+    final: matches.filter(match => match.stage === "final")
+  };
+
+  const finalMatch = bracket.final[0] || null;
+  const champion = finalMatch && finalMatch.winner_id
+    ? teamMini(teamMap[finalMatch.winner_id] || { id: finalMatch.winner_id, name: "TBD" })
+    : null;
+
+  const groups = config.groups.map(code => ({
+    code,
+    teams: teams.filter(team => team.group_code === code),
+    standings: standings.filter(row => row.group_code === code),
+    matches: matches.filter(match => match.group_code === code)
+  }));
+
+  const published = settingsResult.published === 1;
+  const drawLocked = settingsResult.draw_locked === 1;
+  const statusMessage =
+    !published || !drawLocked ? "Menunggu hasil pengocokan grup" : null;
+
+  const event = {
+    settings: {
+      title: settingsResult.title,
+      youtube_url: settingsResult.youtube_url || null,
+      tiktok_url: settingsResult.tiktok_url || null,
+      draw_locked: drawLocked,
+      published,
+      format_config: config
+    },
+    title: settingsResult.title,
+    youtube_url: settingsResult.youtube_url || null,
+    tiktok_url: settingsResult.tiktok_url || null,
+    published,
+    draw_locked: drawLocked,
+    status_message: statusMessage,
+    counts: { teams: teams.length, groups: config.groups.length },
+    teams: publicOnly && statusMessage ? [] : teams,
+    slots: publicOnly ? [] : slots,
+    groups: publicOnly && statusMessage ? [] : groups,
+    standings: publicOnly && statusMessage ? [] : standings,
+    matches: publicOnly && statusMessage ? [] : matches,
+    bracket: publicOnly && statusMessage
+      ? { round_of_16: [], quarterfinal: [], semifinal: [], final: [] }
+      : bracket,
+    champion: publicOnly && statusMessage ? null : champion,
+    updated_at: settingsResult.updated_at
+  };
+
+  return event;
+}
+
+function validateEventSlots(slots, config) {
+  if (!Array.isArray(slots) || slots.length !== 32) {
+    return "Harus ada tepat 32 slot tim.";
+  }
+
+  const seenTeams = new Set();
+  const seenSlots = new Set();
+  const counts = {};
+
+  for (const item of slots) {
+    const teamId = Number(item && item.team_id);
+    const slot = Number(item && item.slot);
+    const group = String((item && item.group_code) || "").toUpperCase();
+
+    if (!Number.isInteger(teamId) || teamId <= 0) {
+      return "Tim pada slot tidak valid.";
+    }
+    if (!config.groups.includes(group)) {
+      return "Grup tidak valid.";
+    }
+    if (!Number.isInteger(slot) || slot < 1 || slot > 4) {
+      return "Nomor slot harus 1 sampai 4.";
+    }
+
+    const slotKey = `${group}${slot}`;
+    if (seenTeams.has(teamId)) return "Sebuah tim tidak boleh mundur di dua slot.";
+    if (seenSlots.has(slotKey)) return `Slot ${slotKey} digunakan lebih dari sekali.`;
+
+    seenTeams.add(teamId);
+    seenSlots.add(slotKey);
+    counts[group] = (counts[group] || 0) + 1;
+  }
+
+  for (const group of config.groups) {
+    if (counts[group] !== 4) {
+      return `Grup ${group} harus berisi 4 tim.`;
+    }
+  }
+
+  return null;
+}
+
+function validateRoster(players) {
+  if (!Array.isArray(players) || players.length !== 25) {
+    return { error: "Roster harus berisi 20 pemain utama dan 5 cadangan." };
+  }
+
+  const seen = new Set();
+  const clean = [];
+  const counts = { main: 0, substitute: 0 };
+
+  for (const item of players) {
+    const type = item && item.type;
+    const slot = Number(item && item.slot);
+    const nickname = cleanText(item && item.nickname, 40);
+    const role = cleanText(item && item.role, 40);
+
+    if (type !== "main" && type !== "substitute") {
+      return { error: "Jenis pemain tidak valid." };
+    }
+    if (
+      !Number.isInteger(slot) ||
+      (type === "main" && (slot < 1 || slot > 20)) ||
+      (type === "substitute" && (slot < 1 || slot > 5))
+    ) {
+      return { error: "Nomor slot pemain tidak valid." };
+    }
+    if (!nickname || !role) {
+      return { error: "Nickname dan role wajib diisi." };
+    }
+
+    const key = `${type}:${slot}`;
+    if (seen.has(key)) return { error: `Slot ${key} duplikat.` };
+    seen.add(key);
+    counts[type] += 1;
+    clean.push({ type, slot, nickname, role });
+  }
+
+  if (counts.main !== 20 || counts.substitute !== 5) {
+    return { error: "Roster harus berisi 20 pemain utama dan 5 cadangan." };
+  }
+
+  return { error: null, clean };
+}
+
+async function validLogoKey(env, value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string") return false;
+  if (!/^events\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)$/i.test(value)) {
+    return false;
+  }
+
+  try {
+    const object = await env.BUCKET.head(value);
+    return object ? value : false;
+  } catch {
+    return false;
+  }
+}
+
+function validatePublish(snapshot) {
+  const errors = [];
+  const settings = snapshot.settings;
+  const config = settings.format_config;
+
+  if (!settings.title || !settings.title.trim()) {
+    errors.push("Judul event belum diisi.");
+  }
+  if (!settings.draw_locked) {
+    errors.push("Hasil pengocokan grup belum dikunci.");
+  }
+  if (snapshot.teams.length !== 32) {
+    errors.push("Jumlah tim harus 32.");
+  }
+  if (snapshot.slots.length !== 32) {
+    errors.push("Slot grup belum lengkap.");
+  }
+
+  snapshot.teams.forEach(team => {
+    if (
+      team.roster.main.length !== 20 ||
+      team.roster.substitute.length !== 5
+    ) {
+      errors.push(`Roster ${team.name} harus 20 utama dan 5 cadangan.`);
+    }
+  });
+
+  snapshot.matches.forEach(match => {
+    if (
+      !match.scheduled_at ||
+      !/\+07:00$/.test(match.scheduled_at)
+    ) {
+      errors.push(
+        `Jadwal ${match.stage} #${match.sort_order} belum diisi dengan WIB.`
+      );
+    }
+    if (match.stage === "group" && (!match.team1 || !match.team2)) {
+      errors.push(`Pertandingan grup #${match.sort_order} belum memiliki tim.`);
+    }
+    if (
+      match.stage !== "group" &&
+      match.team1_score !== null &&
+      match.team1_score === match.team2_score
+    ) {
+      errors.push("Pertandingan knockout tidak boleh imbang.");
+    }
+  });
+
+  if (config.advance_per_group !== 2) {
+    errors.push("Jumlah tim yang maju per grup harus 2.");
+  }
+
+  return errors;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -321,7 +1100,7 @@ if (
   
     // Validasi lokasi dan nama file
     const validFile =
-      /^(?:(?:members|opponents|news)\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)|creative\/(?:images\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)|audio\/[A-Za-z0-9._-]+\.(?:mp3|wav|ogg)|videos\/[A-Za-z0-9._-]+\.(?:mp4|webm)))$/i;
+      /^(?:(?:members|opponents|news|events)\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)|creative\/(?:images\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp)|audio\/[A-Za-z0-9._-]+\.(?:mp3|wav|ogg)|videos\/[A-Za-z0-9._-]+\.(?:mp4|webm)))$/i;
 
     if (!validFile.test(key)) {
       return new Response("File tidak ditemukan", { status: 404 });
@@ -338,6 +1117,11 @@ if (
     } else if (key.startsWith("opponents/")) {
   registeredFile = await env.DB.prepare(
     "SELECT id FROM matches WHERE opponent_logo = ? LIMIT 1"
+  ).bind(key).first();
+
+} else if (key.startsWith("events/")) {
+  registeredFile = await env.DB.prepare(
+    "SELECT id FROM event_teams WHERE logo_key = ? LIMIT 1"
   ).bind(key).first();
 
 } else if (key.startsWith("creative/")) {
@@ -437,6 +1221,18 @@ if (
     }, 403);
   }
 }
+
+      // Fitur Event hanya untuk Super Admin, termasuk di level server.
+      if (
+        (url.pathname === "/api/admin/event" ||
+          url.pathname.startsWith("/api/admin/event/")) &&
+        !isSuperAdmin(admin)
+      ) {
+        return json({
+          success: false,
+          message: "Fitur Event hanya untuk Super Admin"
+        }, 403);
+      }
 
       // ==============================
       // MANAJEMEN AKUN ADMIN
@@ -2515,12 +3311,1068 @@ if (
     }, 500);
   }
 }
+      // ==============================
+      // EVENT: USA ROAD TO GLORY
+      // ==============================
+      const eventApi = "/api/admin/event";
+
+      if (url.pathname === eventApi && request.method === "GET") {
+        try {
+          const event = await loadEventSnapshot(env);
+          return json({ success: true, event });
+        } catch (error) {
+          console.error("EVENT GET ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal memuat data event"
+          }, 500);
+        }
+      }
+
+      if (url.pathname === `${eventApi}/settings` && request.method === "PUT") {
+        try {
+          const data = await request.json();
+          const title = cleanText(data.title, 120);
+          const youtube = validHttpUrl(data.youtube_url);
+          const tiktok = validHttpUrl(data.tiktok_url);
+
+          if (!title) {
+            return json({
+              success: false,
+              message: "Judul event wajib diisi"
+            }, 400);
+          }
+          if (youtube === null || tiktok === null) {
+            return json({
+              success: false,
+              message: "Link YouTube/TikTok tidak valid"
+            }, 400);
+          }
+
+          const current = await env.DB.prepare(
+            "SELECT format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(
+            data.format_config === undefined
+              ? current?.format_config
+              : data.format_config
+          );
+
+          await env.DB.prepare(`
+            UPDATE event_settings
+            SET title = ?, youtube_url = ?, tiktok_url = ?,
+                format_config = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+          `).bind(
+            title,
+            youtube || null,
+            tiktok || null,
+            JSON.stringify(config)
+          ).run();
+
+          return json({
+            success: true,
+            message: "Pengaturan event berhasil disimpan",
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT SETTINGS ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan pengaturan event"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/upload-logo` &&
+        request.method === "POST"
+      ) {
+        try {
+          const formData = await request.formData();
+          const file = formData.get("logo");
+
+          if (!(file instanceof File) || file.size === 0) {
+            return json({
+              success: false,
+              message: "Pilih file logo terlebih dahulu"
+            }, 400);
+          }
+
+          const allowed = {
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/webp": "webp"
+          };
+          const extension = allowed[file.type];
+
+          if (!extension) {
+            return json({
+              success: false,
+              message: "Format logo harus JPG, PNG, atau WEBP"
+            }, 400);
+          }
+
+          if (file.size > 2 * 1024 * 1024) {
+            return json({
+              success: false,
+              message: "Ukuran logo maksimal 2 MB"
+            }, 400);
+          }
+
+          const key = `events/${crypto.randomUUID()}.${extension}`;
+
+          await env.BUCKET.put(key, file.stream(), {
+            httpMetadata: { contentType: file.type }
+          });
+
+          return json({
+            success: true,
+            message: "Logo berhasil diunggah",
+            logo_key: key,
+            logo_url: mediaUrl(key)
+          }, 201);
+        } catch (error) {
+          console.error("EVENT LOGO UPLOAD ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal mengunggah logo"
+          }, 500);
+        }
+      }
+
+      if (url.pathname === `${eventApi}/teams` && request.method === "POST") {
+        try {
+          const data = await request.json();
+          const name = cleanText(data.name, 60);
+          const logoKey = await validLogoKey(env, data.logo_key);
+
+          if (!name) {
+            return json({
+              success: false,
+              message: "Nama tim wajib diisi"
+            }, 400);
+          }
+          if (logoKey === false) {
+            return json({
+              success: false,
+              message: "Logo tidak valid"
+            }, 400);
+          }
+
+          const existing = await env.DB.prepare(
+            "SELECT id FROM event_teams WHERE name = ? COLLATE NOCASE"
+          ).bind(name).first();
+
+          if (existing) {
+            return json({
+              success: false,
+              message: "Nama tim sudah digunakan"
+            }, 409);
+          }
+
+          await env.DB.prepare(
+            "INSERT INTO event_teams (name, logo_key) VALUES (?, ?)"
+          ).bind(name, logoKey).run();
+
+          const team = await env.DB.prepare(
+            "SELECT id, name, logo_key FROM event_teams WHERE name = ? COLLATE NOCASE"
+          ).bind(name).first();
+
+          return json({
+            success: true,
+            message: "Tim berhasil ditambahkan",
+            team: {
+              id: team.id,
+              name: team.name,
+              logo_key: team.logo_key || null,
+              logo_url: mediaUrl(team.logo_key || null),
+              initials: initialsFor(team.name)
+            }
+          }, 201);
+        } catch (error) {
+          console.error("EVENT TEAM CREATE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menambahkan tim"
+          }, 500);
+        }
+      }
+
+      const eventTeamMatch = url.pathname.match(
+        /^\/api\/admin\/event\/teams\/([0-9]+)$/
+      );
+
+      if (eventTeamMatch && request.method === "PUT") {
+        try {
+          const teamId = Number(eventTeamMatch[1]);
+          const data = await request.json();
+          const name = cleanText(data.name, 60);
+
+          const current = await env.DB.prepare(
+            "SELECT id, name, logo_key FROM event_teams WHERE id = ?"
+          ).bind(teamId).first();
+
+          if (!current) {
+            return json({
+              success: false,
+              message: "Tim tidak ditemukan"
+            }, 404);
+          }
+          if (!name) {
+            return json({
+              success: false,
+              message: "Nama tim wajib diisi"
+            }, 400);
+          }
+
+          let logoKey = current.logo_key || null;
+          let logoChanged = false;
+
+          if (Object.prototype.hasOwnProperty.call(data, "logo_key")) {
+            const checked = await validLogoKey(env, data.logo_key);
+            if (checked === false) {
+              return json({
+                success: false,
+                message: "Logo tidak valid"
+              }, 400);
+            }
+            logoKey = checked;
+            logoChanged = checked !== (current.logo_key || null);
+          }
+
+          const duplicate = await env.DB.prepare(
+            "SELECT id FROM event_teams WHERE name = ? COLLATE NOCASE AND id <> ?"
+          ).bind(name, teamId).first();
+
+          if (duplicate) {
+            return json({
+              success: false,
+              message: "Nama tim sudah digunakan"
+            }, 409);
+          }
+
+          await env.DB.prepare(`
+            UPDATE event_teams
+            SET name = ?, logo_key = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+          `).bind(name, logoKey, teamId).run();
+
+          if (logoChanged && current.logo_key) {
+            try {
+              await env.BUCKET.delete(current.logo_key);
+            } catch {}
+          }
+
+          return json({
+            success: true,
+            message: "Tim berhasil diperbarui",
+            team: {
+              id: teamId,
+              name,
+              logo_key: logoKey,
+              logo_url: mediaUrl(logoKey),
+              initials: initialsFor(name)
+            }
+          });
+        } catch (error) {
+          console.error("EVENT TEAM UPDATE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal memperbarui tim"
+          }, 500);
+        }
+      }
+
+      if (eventTeamMatch && request.method === "DELETE") {
+        try {
+          const teamId = Number(eventTeamMatch[1]);
+          const current = await env.DB.prepare(
+            "SELECT id, logo_key FROM event_teams WHERE id = ?"
+          ).bind(teamId).first();
+
+          if (!current) {
+            return json({
+              success: false,
+              message: "Tim tidak ditemukan"
+            }, 404);
+          }
+
+          await env.DB.prepare("DELETE FROM event_teams WHERE id = ?")
+            .bind(teamId).run();
+
+          if (current.logo_key) {
+            try {
+              await env.BUCKET.delete(current.logo_key);
+            } catch {}
+          }
+
+          return json({
+            success: true,
+            message: "Tim berhasil dihapus"
+          });
+        } catch (error) {
+          console.error("EVENT TEAM DELETE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menghapus tim"
+          }, 500);
+        }
+      }
+
+      const eventRosterMatch = url.pathname.match(
+        /^\/api\/admin\/event\/teams\/([0-9]+)\/roster$/
+      );
+
+      if (eventRosterMatch && request.method === "PUT") {
+        try {
+          const teamId = Number(eventRosterMatch[1]);
+          const data = await request.json();
+          const checked = validateRoster(data.players);
+
+          const current = await env.DB.prepare(
+            "SELECT id, name FROM event_teams WHERE id = ?"
+          ).bind(teamId).first();
+
+          if (!current) {
+            return json({
+              success: false,
+              message: "Tim tidak ditemukan"
+            }, 404);
+          }
+          if (checked.error) {
+            return json({
+              success: false,
+              message: checked.error
+            }, 400);
+          }
+
+          const statements = [
+            env.DB.prepare(
+              "DELETE FROM event_team_players WHERE team_id = ?"
+            ).bind(teamId)
+          ];
+
+          checked.clean.forEach(player => {
+            statements.push(
+              env.DB.prepare(`
+                INSERT INTO event_team_players
+                  (team_id, player_type, slot, nickname, role)
+                VALUES (?, ?, ?, ?, ?)
+              `).bind(
+                teamId,
+                player.type,
+                player.slot,
+                player.nickname,
+                player.role
+              )
+            );
+          });
+
+          await env.DB.batch(statements);
+
+          return json({
+            success: true,
+            message: `Roster ${current.name} berhasil disimpan`
+          });
+        } catch (error) {
+          console.error("EVENT ROSTER ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan roster"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/groups/slots` &&
+        request.method === "PUT"
+      ) {
+        try {
+          const data = await request.json();
+          const settings = await env.DB.prepare(
+            "SELECT draw_locked, format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+
+          if (settings?.draw_locked === 1) {
+            return json({
+              success: false,
+              message: "Buka kunci grup terlebih dahulu sebelum mengubah slot"
+            }, 403);
+          }
+
+          const error = validateEventSlots(data.slots, config);
+          if (error) {
+            return json({ success: false, message: error }, 400);
+          }
+
+          const teamRows = await env.DB.prepare(
+            "SELECT id FROM event_teams"
+          ).all();
+          const availableIds = new Set(teamRows.results.map(row => row.id));
+          const sentIds = new Set(
+            data.slots.map(item => Number(item.team_id))
+          );
+
+          if (
+            sentIds.size !== 32 ||
+            sentIds.size !== availableIds.size ||
+            [...sentIds].some(id => !availableIds.has(id))
+          ) {
+            return json({
+              success: false,
+              message: "Slot harus memuat ke-32 tim yang tersedia"
+            }, 400);
+          }
+
+          const statements = [
+            env.DB.prepare("DELETE FROM event_group_slots")
+          ];
+
+          data.slots.forEach(item => {
+            statements.push(
+              env.DB.prepare(`
+                INSERT INTO event_group_slots (group_code, slot, team_id)
+                VALUES (?, ?, ?)
+              `).bind(
+                String(item.group_code).toUpperCase(),
+                Number(item.slot),
+                Number(item.team_id)
+              )
+            );
+          });
+
+          await env.DB.batch(statements);
+
+          return json({
+            success: true,
+            message: "Slot grup berhasil disimpan"
+          });
+        } catch (error) {
+          console.error("EVENT SLOTS ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan slot grup"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/draw/randomize` &&
+        request.method === "POST"
+      ) {
+        try {
+          const settings = await env.DB.prepare(
+            "SELECT draw_locked, format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+
+          if (settings?.draw_locked === 1) {
+            return json({
+              success: false,
+              message: "Grup sudah dikunci. Buka kunci terlebih dahulu."
+            }, 403);
+          }
+
+          const teams = await env.DB.prepare(
+            "SELECT id FROM event_teams ORDER BY id ASC"
+          ).all();
+
+          if (teams.results.length !== 32) {
+            return json({
+              success: false,
+              message: "Jumlah tim harus 32 sebelum melakukan undian"
+            }, 400);
+          }
+
+          const ids = teams.results.map(row => row.id);
+          for (let index = ids.length - 1; index > 0; index -= 1) {
+            const random = crypto.getRandomValues(new Uint32Array(1))[0];
+            const swapWith = random % (index + 1);
+            const temporary = ids[index];
+            ids[index] = ids[swapWith];
+            ids[swapWith] = temporary;
+          }
+
+          const preview = ids.map((teamId, index) => ({
+            team_id: teamId,
+            group_code: config.groups[Math.floor(index / 4)],
+            slot: (index % 4) + 1
+          }));
+
+          return json({ success: true, preview });
+        } catch (error) {
+          console.error("EVENT RANDOMIZE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal membuat hasil undian"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/draw/lock` &&
+        request.method === "POST"
+      ) {
+        try {
+          let slots = null;
+          let data = {};
+
+          try {
+            data = await request.json();
+          } catch {}
+
+          if (Array.isArray(data.slots)) {
+            slots = data.slots;
+          }
+
+          const settings = await env.DB.prepare(
+            "SELECT format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+
+          if (!slots) {
+            const saved = await env.DB.prepare(`
+              SELECT team_id, group_code, slot FROM event_group_slots
+            `).all();
+            slots = saved.results;
+          }
+
+          const error = validateEventSlots(slots, config);
+          if (error) {
+            return json({ success: false, message: error }, 400);
+          }
+
+          const teamRows = await env.DB.prepare(
+            "SELECT id FROM event_teams"
+          ).all();
+          const availableIds = new Set(teamRows.results.map(row => row.id));
+          const sentIds = new Set(slots.map(item => Number(item.team_id)));
+
+          if (
+            sentIds.size !== 32 ||
+            sentIds.size !== availableIds.size ||
+            [...sentIds].some(id => !availableIds.has(id))
+          ) {
+            return json({
+              success: false,
+              message: "Slot harus memuat ke-32 tim yang tersedia"
+            }, 400);
+          }
+
+          const statements = [env.DB.prepare("DELETE FROM event_group_slots")];
+          slots.forEach(item => {
+            statements.push(
+              env.DB.prepare(`
+                INSERT INTO event_group_slots (group_code, slot, team_id)
+                VALUES (?, ?, ?)
+              `).bind(
+                String(item.group_code).toUpperCase(),
+                Number(item.slot),
+                Number(item.team_id)
+              )
+            );
+          });
+          await env.DB.batch(statements);
+
+          await resetKnockout(env, {
+            includeR16Teams: true,
+            clearRanks: true
+          });
+          await assignGroupMatchTeams(env);
+
+          await env.DB.prepare(`
+            UPDATE event_settings
+            SET draw_locked = 1, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+          `).run();
+
+          await refreshR16Teams(env, config);
+
+          return json({
+            success: true,
+            message: "Hasil pengocokan grup berhasil dikunci",
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT DRAW LOCK ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal mengunci hasil pengocokan"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/draw/unlock` &&
+        request.method === "POST"
+      ) {
+        try {
+          const settings = await env.DB.prepare(
+            "SELECT draw_locked, format_config FROM event_settings WHERE id = 1"
+          ).first();
+
+          if (settings?.draw_locked !== 1) {
+            return json({
+              success: false,
+              message: "Grup belum dikunci"
+            }, 400);
+          }
+
+          await env.DB.batch([
+            env.DB.prepare(`
+              UPDATE event_matches
+              SET team1_id = NULL,
+                  team2_id = NULL,
+                  team1_score = NULL,
+                  team2_score = NULL,
+                  winner_team_id = NULL,
+                  status = 'not_started',
+                  updated_at = CURRENT_TIMESTAMP
+              WHERE stage = 'group'
+            `)
+          ]);
+
+          await resetKnockout(env, {
+            includeR16Teams: true,
+            clearRanks: true
+          });
+
+          await env.DB.prepare(`
+            UPDATE event_settings
+            SET draw_locked = 0, published = 0, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+          `).run();
+
+          return json({
+            success: true,
+            message: "Kunci grup dibuka. Seluruh skor dan status pertandingan direset.",
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT DRAW UNLOCK ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal membuka kunci grup"
+          }, 500);
+        }
+      }
+
+      const eventMatchEdit = url.pathname.match(
+        /^\/api\/admin\/event\/matches\/([0-9]+)$/
+      );
+
+      if (eventMatchEdit && request.method === "PATCH") {
+        try {
+          const matchId = Number(eventMatchEdit[1]);
+          const data = await request.json();
+          const match = await env.DB.prepare(
+            "SELECT * FROM event_matches WHERE id = ?"
+          ).bind(matchId).first();
+
+          if (!match) {
+            return json({
+              success: false,
+              message: "Pertandingan tidak ditemukan"
+            }, 404);
+          }
+
+          const settings = await env.DB.prepare(
+            "SELECT format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+
+          let scheduledAt = match.scheduled_at;
+          if (Object.prototype.hasOwnProperty.call(data, "scheduled_at")) {
+            if (data.scheduled_at === null || data.scheduled_at === "") {
+              scheduledAt = null;
+            } else if (
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?\+07:00$/.test(
+                String(data.scheduled_at)
+              )
+            ) {
+              return json({
+                success: false,
+                message: "Waktu harus dalam format WIB (+07:00)"
+              }, 400);
+            } else {
+              scheduledAt = String(data.scheduled_at);
+            }
+          }
+
+          let status = match.status;
+          if (data.status !== undefined) {
+            if (
+              !["not_started", "ongoing", "finished"].includes(data.status)
+            ) {
+              return json({
+                success: false,
+                message: "Status pertandingan tidak valid"
+              }, 400);
+            }
+            status = data.status;
+          }
+
+          let score1 = match.team1_score;
+          let score2 = match.team2_score;
+
+          if (Object.prototype.hasOwnProperty.call(data, "team1_score")) {
+            score1 = parseScoreOrNull(data.team1_score);
+            if (score1 === false) {
+              return json({
+                success: false,
+                message: "Skor tim 1 tidak valid"
+              }, 400);
+            }
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "team2_score")) {
+            score2 = parseScoreOrNull(data.team2_score);
+            if (score2 === false) {
+              return json({
+                success: false,
+                message: "Skor tim 2 tidak valid"
+              }, 400);
+            }
+          }
+
+          if ((score1 === null) !== (score2 === null)) {
+            return json({
+              success: false,
+              message: "Isi kedua skor atau kosongkan keduanya"
+            }, 400);
+          }
+
+          if (score1 !== null && score2 !== null) {
+            if (match.stage !== "group" && score1 === score2) {
+              return json({
+                success: false,
+                message: "Pertandingan knockout tidak boleh imbang"
+              }, 400);
+            }
+            status = "finished";
+          } else if (status === "finished") {
+            return json({
+              success: false,
+              message: "Status selesai memerlukan kedua skor"
+            }, 400);
+          }
+
+          let qualifierChanged = false;
+          let beforeQualifiers = null;
+          let afterQualifiers = null;
+
+          const scoreChanged =
+            score1 !== match.team1_score || score2 !== match.team2_score;
+
+          if (match.stage === "group" && scoreChanged) {
+            const collected = await collectGroupStats(env, config);
+            const before = rankStandings(
+              collected.slots,
+              collected.stats,
+              config
+            );
+            beforeQualifiers = qualifierMapFromStandings(before, config);
+
+            if (score1 !== null && score2 !== null) {
+              const simulated = cloneStats(collected.stats);
+              reverseScore(
+                simulated[match.team1_id],
+                simulated[match.team2_id],
+                match.team1_score,
+                match.team2_score,
+                config
+              );
+              applyScore(
+                simulated[match.team1_id],
+                simulated[match.team2_id],
+                score1,
+                score2,
+                config
+              );
+
+              const after = rankStandings(collected.slots, simulated, config);
+              afterQualifiers = qualifierMapFromStandings(after, config);
+              qualifierChanged =
+                qualifierSignature(beforeQualifiers) !==
+                qualifierSignature(afterQualifiers);
+            }
+
+            if (qualifierChanged && data.confirm_reset !== true) {
+              const affected = await env.DB.prepare(`
+                SELECT id, stage, group_key, sort_order
+                FROM event_matches
+                WHERE stage <> 'group'
+                ORDER BY
+                  CASE stage
+                    WHEN 'round_of_16' THEN 1
+                    WHEN 'quarterfinal' THEN 2
+                    WHEN 'semifinal' THEN 3
+                    ELSE 4
+                  END ASC,
+                  sort_order ASC
+              `).all();
+
+              return json({
+                success: false,
+                message:
+                  "Koreksi skor ini mengubah tim yang lolos. Konfirmasi untuk mereset seluruh pertandingan lanjutan.",
+                confirm_required: true,
+                qualifiers_before: beforeQualifiers,
+                qualifiers_after: afterQualifiers,
+                affected_matches: affected.results
+              }, 409);
+            }
+          }
+
+          let winnerId = null;
+          if (score1 !== null && score2 !== null) {
+            if (score1 > score2) winnerId = match.team1_id || null;
+            if (score2 > score1) winnerId = match.team2_id || null;
+          }
+
+          const statements = [
+            env.DB.prepare(`
+              UPDATE event_matches
+              SET scheduled_at = ?, status = ?, team1_score = ?, team2_score = ?,
+                  winner_team_id = ?, updated_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+            `).bind(scheduledAt, status, score1, score2, winnerId, matchId)
+          ];
+
+          if (match.stage !== "group") {
+            statements.push(
+              env.DB.prepare(`
+                UPDATE event_matches
+                SET team1_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE source1_match_id = ?
+              `).bind(winnerId, matchId),
+              env.DB.prepare(`
+                UPDATE event_matches
+                SET team2_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE source2_match_id = ?
+              `).bind(winnerId, matchId)
+            );
+          }
+
+          await env.DB.batch(statements);
+
+          if (qualifierChanged) {
+            await resetKnockout(env, {
+              includeR16Teams: false,
+              clearRanks: true
+            });
+          }
+
+          await refreshR16Teams(env, config);
+
+          return json({
+            success: true,
+            message: qualifierChanged
+              ? "Skor diperbarui dan pertandingan lanjutan direset"
+              : "Skor pertandingan berhasil disimpan",
+            qualifier_changed: qualifierChanged,
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT MATCH UPDATE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan skor pertandingan"
+          }, 500);
+        }
+      }
+
+      const eventRankMatch = url.pathname.match(
+        /^\/api\/admin\/event\/groups\/([A-H])\/ranks$/
+      );
+
+      if (eventRankMatch && request.method === "PUT") {
+        try {
+          const groupCode = eventRankMatch[1];
+          const data = await request.json();
+          const ranks = Array.isArray(data.ranks) ? data.ranks : [];
+
+          const settings = await env.DB.prepare(
+            "SELECT format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+
+          if (ranks.length === 0) {
+            await env.DB.prepare(
+              "UPDATE event_group_slots SET manual_rank = NULL WHERE group_code = ?"
+            ).bind(groupCode).run();
+            await refreshR16Teams(env, config);
+
+            return json({
+              success: true,
+              message: `Override peringkat grup ${groupCode} dihapus`,
+              event: await loadEventSnapshot(env)
+            });
+          }
+
+          if (ranks.length !== 4) {
+            return json({
+              success: false,
+              message: "Peringkat harus diisi untuk ke-4 tim"
+            }, 400);
+          }
+
+          const slots = await env.DB.prepare(
+            "SELECT team_id FROM event_group_slots WHERE group_code = ?"
+          ).bind(groupCode).all();
+          const validIds = new Set(slots.results.map(row => row.team_id));
+          const usedRanks = new Set();
+          const usedTeams = new Set();
+          const statements = [
+            env.DB.prepare(
+              "UPDATE event_group_slots SET manual_rank = NULL WHERE group_code = ?"
+            ).bind(groupCode)
+          ];
+
+          for (const item of ranks) {
+            const teamId = Number(item.team_id);
+            const rank = Number(item.rank);
+
+            if (!validIds.has(teamId)) {
+              return json({
+                success: false,
+                message: "Tim tidak berada di grup ini"
+              }, 400);
+            }
+            if (!Number.isInteger(rank) || rank < 1 || rank > 4) {
+              return json({
+                success: false,
+                message: "Peringkat harus 1 sampai 4"
+              }, 400);
+            }
+            if (usedRanks.has(rank) || usedTeams.has(teamId)) {
+              return json({
+                success: false,
+                message: "Peringkat atau tim duplikat"
+              }, 400);
+            }
+
+            usedRanks.add(rank);
+            usedTeams.add(teamId);
+          }
+
+          for (const item of ranks) {
+            statements.push(
+              env.DB.prepare(`
+                UPDATE event_group_slots
+                SET manual_rank = ?
+                WHERE group_code = ? AND team_id = ?
+              `).bind(Number(item.rank), groupCode, Number(item.team_id))
+            );
+          }
+
+          await env.DB.batch(statements);
+          await resetKnockout(env, {
+            includeR16Teams: false,
+            clearRanks: false
+          });
+          await refreshR16Teams(env, config);
+
+          return json({
+            success: true,
+            message: `Peringkat grup ${groupCode} berhasil disimpan`,
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT RANK ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan peringkat grup"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/publish` &&
+        request.method === "POST"
+      ) {
+        try {
+          const snapshot = await loadEventSnapshot(env);
+          const errors = validatePublish(snapshot);
+
+          if (errors.length) {
+            return json({
+              success: false,
+              message: "Event belum siap dipublikasikan",
+              errors
+            }, 400);
+          }
+
+          await env.DB.prepare(`
+            UPDATE event_settings
+            SET published = 1, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+          `).run();
+
+          return json({
+            success: true,
+            message: "Event berhasil dipublikasikan",
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT PUBLISH ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal mempublikasikan event"
+          }, 500);
+        }
+      }
+
+      if (
+        url.pathname === `${eventApi}/unpublish` &&
+        request.method === "POST"
+      ) {
+        try {
+          await env.DB.prepare(`
+            UPDATE event_settings
+            SET published = 0, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+          `).run();
+
+          return json({
+            success: true,
+            message: "Event dikembalikan ke draft",
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          console.error("EVENT UNPUBLISH ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal mengembalikan event ke draft"
+          }, 500);
+        }
+      }
+
       return json({
         success: true,
         message: "Autentikasi berhasil",
         admin
       });
     }
+
+// Event untuk halaman publik (read-only)
+if (
+  url.pathname === "/api/public/event" &&
+  request.method === "GET"
+) {
+  try {
+    const event = await loadEventSnapshot(env, true);
+    return json({ success: true, event });
+  } catch (error) {
+    console.error("PUBLIC EVENT ERROR:", error?.stack || error?.message || error);
+    return json({
+      success: false,
+      message: "Gagal memuat event"
+    }, 500);
+  }
+}
+
 // Status recruitment untuk halaman publik
 if (
   url.pathname === "/api/public/recruitment-status" &&

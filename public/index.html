@@ -31,6 +31,7 @@
     <a class="l" href="#home">HOME</a>
     <a class="l" href="#team">TEAM</a>
     <a class="l" href="#schedule">SCHEDULE</a>
+    <a class="l" href="#event">EVENT</a>
     <a class="l" href="#creative">CREATIVE WORK</a>
     <a class="l" href="#merch">MERCH</a>
     <a class="l" href="#about">ABOUT</a>
@@ -174,6 +175,91 @@
     </section>
   </div>
 
+  <!-- ========== EVENT ========== -->
+  <div class="view" data-v="event">
+    <section class="panel panel--red event-header">
+      <div class="eyebrow">EVENT</div>
+      <h2 id="eventTitle">Event</h2>
+      <p class="sub" id="eventMeta">32 tim · 8 grup</p>
+      <div id="eventNotice" class="card event-notice" hidden>
+        <p class="note"></p>
+      </div>
+      <div class="event-social">
+        <a id="eventYouTube" class="btn o event-social__link" href="#" target="_blank" rel="noopener" hidden>Tonton di YouTube</a>
+        <a id="eventTikTok" class="btn o event-social__link" href="#" target="_blank" rel="noopener" hidden>Tonton di TikTok</a>
+      </div>
+    </section>
+
+    <section class="panel panel--gray event-content">
+      <div class="tabs event-tabs" id="eventTabs" role="tablist" aria-label="Navigasi event">
+        <button type="button" class="tab on" data-event-tab="schedule" role="tab" aria-selected="true">Jadwal Grup</button>
+        <button type="button" class="tab" data-event-tab="bracket" role="tab" aria-selected="false">Bracket</button>
+        <button type="button" class="tab" data-event-tab="champion" role="tab" aria-selected="false">Champion</button>
+        <button type="button" class="tab" data-event-tab="teams" role="tab" aria-selected="false">Tim Peserta</button>
+      </div>
+
+      <div class="event-panels">
+        <section class="event-panel" data-event-panel="schedule" role="tabpanel">
+          <div class="event-panel__body">
+            <div class="event-toolbar">
+              <label for="eventGroupSelect">Grup</label>
+              <select id="eventGroupSelect">
+                <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                <option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option>
+              </select>
+            </div>
+
+            <div class="card event-card">
+              <h3>Klasemen Grup</h3>
+              <div class="table-wrap">
+                <table class="event-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">No</th><th scope="col">Tim</th><th scope="col">Main</th><th scope="col">M</th>
+                      <th scope="col">D</th><th scope="col">K</th><th scope="col">SG</th><th scope="col">Poin</th>
+                    </tr>
+                  </thead>
+                  <tbody id="eventStandings">
+                    <tr><td colspan="8" class="note">Menunggu hasil pengocokan grup</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card event-card">
+              <h3>Pertandingan Grup</h3>
+              <div id="eventMatches" class="event-match-list">
+                <p class="note">Menunggu hasil pengocokan grup</p>
+              </div>
+            </div>
+          </div>
+          <div class="card event-status" hidden><p class="note"></p></div>
+        </section>
+
+        <section class="event-panel" data-event-panel="bracket" role="tabpanel" hidden>
+          <div class="event-panel__body" id="eventBracket">
+            <p class="note">Menunggu hasil pengocokan grup</p>
+          </div>
+          <div class="card event-status" hidden><p class="note"></p></div>
+        </section>
+
+        <section class="event-panel" data-event-panel="champion" role="tabpanel" hidden>
+          <div class="event-panel__body" id="eventChampion">
+            <div class="card"><p class="note">Menunggu hasil pengocokan grup</p></div>
+          </div>
+          <div class="card event-status" hidden><p class="note"></p></div>
+        </section>
+
+        <section class="event-panel" data-event-panel="teams" role="tabpanel" hidden>
+          <div class="event-panel__body" id="eventTeams">
+            <p class="note">Menunggu hasil pengocokan grup</p>
+          </div>
+          <div class="card event-status" hidden><p class="note"></p></div>
+        </section>
+      </div>
+    </section>
+  </div>
+
   <!-- ========== CREATIVE ========== -->
   <div class="view" data-v="creative">
     <section class="panel panel--black" data-s="gallery">
@@ -282,12 +368,22 @@
   </div>
 </div>
 
+<div id="eventRosterModal" class="event-modal" hidden>
+  <div class="event-modal__dialog card" role="dialog" aria-modal="true" aria-labelledby="eventRosterTitle">
+    <button id="eventRosterClose" class="event-modal__close" type="button" aria-label="Tutup roster">&times;</button>
+    <div class="eyebrow">Roster Tim</div>
+    <h3 id="eventRosterTitle"></h3>
+    <div id="eventRosterBody" class="event-modal__body"></div>
+  </div>
+</div>
+
 <div id="imageLightbox" onclick="closeLightbox()">
   <span class="lightbox-close">&times;</span>
   <img id="lightboxImage" src="" alt="Preview karya">
 </div>
 
 <script src="/script/index.js"></script>
+<script src="/script/event.js"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>

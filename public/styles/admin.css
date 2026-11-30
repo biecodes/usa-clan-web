@@ -246,3 +246,104 @@ aside.sidebar { position: sticky; top: 0; align-self: flex-start; height: 100vh;
   aside.sidebar.open .menu { display: flex; }
   .layout > main, .layout > .main, .layout > .container { min-height: 0; }
 }
+
+/* ---------- Event: roster, undian, jadwal, peringkat ---------- */
+.content h3 {
+  margin: var(--space-8) 0 var(--space-2);
+  font-size: 13px;
+  letter-spacing: .1em;
+}
+.status.locked { background: var(--color-ok); border-color: var(--color-ok); color: var(--color-white); }
+
+.roster-grid, .rank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+.roster-title {
+  margin-bottom: var(--space-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.roster-list { display: grid; gap: var(--space-2); }
+.roster-slot {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.roster-no {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-muted);
+  text-align: right;
+}
+.roster-slot input { margin-top: 0; padding: 8px 0; font-size: 13px; }
+
+.team-cell { display: flex; align-items: center; gap: var(--space-3); }
+.team-cell img.thumb { width: 32px; height: 32px; object-fit: contain; }
+.team-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--color-gray);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.stage-row td {
+  background: var(--color-black);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.match-input { min-width: 150px; }
+.score-input { width: 80px; min-width: 0; }
+
+.draw-preview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.draw-preview .hint { grid-column: 1 / -1; margin: 0; }
+.draw-item {
+  padding: var(--space-3);
+  background: var(--color-gray);
+  font-size: 12px;
+  font-weight: 600;
+}
+.draw-item strong {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: var(--color-muted);
+}
+
+.rank-card { padding: var(--space-4); background: var(--color-gray); }
+.rank-card h3 { margin: 0 0 var(--space-3); }
+.rank-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.rank-row label { margin: 0; font-size: 11px; }
+.rank-row select { margin-top: 0; padding: 8px 0; font-size: 13px; }
+
+@media (max-width: 1000px) {
+  .draw-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .roster-grid, .rank-grid, .draw-preview { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,579 @@
+(function () {
+  "use strict";
+
+  var WAITING = "Menunggu hasil pengocokan grup";
+  var NO_CHAMPION = "Belum ditentukan";
+  var GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  var TABS = ["schedule", "bracket", "champion", "teams"];
+  var STAGES = [
+    { key: "round_of_16", label: "R16" },
+    { key: "quarterfinal", label: "Perempat Final" },
+    { key: "semifinal", label: "Semifinal" },
+    { key: "final", label: "Final" }
+  ];
+
+  var STATE = { event: null, tab: "schedule", group: "A", ready: false };
+  var lastFocus = null;
+  var previousOverflow = "";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function byId(id) { return document.getElementById(id); }
+  function forEach(list, fn) { Array.prototype.forEach.call(list || [], fn); }
+  function str(value) { return value == null ? "" : String(value); }
+  function valueOr(value, fallback) { return value == null || value === "" ? fallback : value; }
+  function arr(value) { return Array.isArray(value) ? value : []; }
+  function sortVal(value) { var n = Number(value); return isFinite(n) ? n : 0; }
+  function countValue(value, fallback) {
+    if (value == null || value === "") return fallback;
+    var n = Number(value);
+    return isFinite(n) ? n : fallback;
+  }
+
+  function mediaURL(value) {
+    var raw = str(value).trim();
+    if (!raw) return "";
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^\/(?!\/)/.test(raw)) return raw;
+    return "/media/" + encodeURIComponent(raw);
+  }
+
+  function teamName(team, fallback) {
+    if (team && typeof team === "object") {
+      return str(valueOr(valueOr(team.name, team.initials), fallback || "-"));
+    }
+    return str(valueOr(fallback, "-"));
+  }
+
+  function initialsFor(team, fallback) {
+    var initials = team && typeof team === "object" ? str(team.initials).trim() : "";
+    if (initials) return initials;
+    var name = teamName(team, fallback);
+    var parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  }
+
+  function teamBadge(team, fallback, large) {
+    var obj = team && typeof team === "object" ? team : null;
+    var name = teamName(obj, fallback);
+    var logo = obj ? mediaURL(obj.logo_url) : "";
+    var cls = "event-team-badge" + (large ? " event-team-badge--lg" : "");
+    if (logo) {
+      return '<span class="' + cls + '"><img src="' + esc(logo) + '" alt="Logo ' + esc(name) + '"></span>';
+    }
+    return '<span class="' + cls + '" aria-hidden="true">' + esc(initialsFor(obj, fallback)) + "</span>";
+  }
+
+  function formatDate(value) {
+    if (value == null || value === "") return "-";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "-";
+    return date.toLocaleString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta"
+    }) + " WIB";
+  }
+
+  function statusLabel(raw) {
+    var value = str(raw).trim().toLowerCase();
+    if (["live", "ongoing", "running", "in_progress", "in-progress", "berlangsung"].indexOf(value) !== -1) {
+      return "Berlangsung";
+    }
+    if (["finished", "completed", "complete", "done", "selesai"].indexOf(value) !== -1) {
+      return "Selesai";
+    }
+    return "Belum dimulai";
+  }
+
+  function statusClass(raw) {
+    var label = statusLabel(raw);
+    if (label === "Berlangsung") return "status--live";
+    if (label === "Selesai") return "status--done";
+    return "";
+  }
+
+  function statusHTML(raw) {
+    var cls = statusClass(raw);
+    return '<span class="status' + (cls ? " " + cls : "") + '">' + esc(statusLabel(raw)) + "</span>";
+  }
+
+  function scoreText(match) {
+    var first = match ? valueOr(match.team1_score, "-") : "-";
+    var second = match ? valueOr(match.team2_score, "-") : "-";
+    return str(first) + " - " + str(second);
+  }
+
+  function formatDiff(value) {
+    if (value == null || value === "") return "-";
+    var n = Number(value);
+    if (!isFinite(n)) return str(value);
+    return n > 0 ? "+" + n : String(n);
+  }
+
+  function dateValue(value) {
+    if (!value) return 0;
+    var time = new Date(value).getTime();
+    return isFinite(time) ? time : 0;
+  }
+
+  function sortedMatches(matches) {
+    return arr(matches).slice().sort(function (a, b) {
+      var left = a || {};
+      var right = b || {};
+      var order = sortVal(left.sort_order) - sortVal(right.sort_order);
+      if (order !== 0) return order;
+      return dateValue(left.scheduled_at) - dateValue(right.scheduled_at);
+    });
+  }
+
+  function groupObject(event, code) {
+    var groups = arr(event && event.groups);
+    for (var i = 0; i < groups.length; i++) {
+      var group = groups[i];
+      if (group && str(group.code).trim().toUpperCase() === code) return group;
+    }
+    return null;
+  }
+
+  function matchesFor(event, code) {
+    var group = groupObject(event, code);
+    var list = group ? arr(group.matches) : [];
+    if (!list.length) {
+      list = arr(event && event.matches).filter(function (match) {
+        return match && str(match.group_code).trim().toUpperCase() === code;
+      });
+    }
+    return sortedMatches(list);
+  }
+
+  function standingsFor(event, code) {
+    var group = groupObject(event, code);
+    var list = group ? arr(group.standings) : [];
+    if (!list.length) {
+      list = arr(event && event.standings).filter(function (standing) {
+        return standing && str(standing.group_code).trim().toUpperCase() === code;
+      });
+    }
+    return list.slice().sort(function (a, b) {
+      var rank = sortVal(a && a.rank) - sortVal(b && b.rank);
+      if (rank !== 0) return rank;
+      return sortVal(b && b.points) - sortVal(a && a.points);
+    });
+  }
+
+  function allTeams(event) {
+    var teams = arr(event && event.teams);
+    if (teams.length) return teams;
+    var result = [];
+    forEach(arr(event && event.groups), function (group) {
+      forEach(arr(group && group.teams), function (team) {
+        if (team && typeof team === "object") result.push(team);
+      });
+    });
+    return result;
+  }
+
+  function findTeam(id) {
+    var teams = allTeams(STATE.event);
+    for (var i = 0; i < teams.length; i++) {
+      if (teams[i] && str(teams[i].id) === str(id)) return teams[i];
+    }
+    return null;
+  }
+
+  function setNoteText(container, message) {
+    if (!container) return;
+    var note = container.querySelector(".note");
+    if (note) note.textContent = message;
+    else container.textContent = message;
+  }
+
+  function showNotice(message) {
+    var notice = byId("eventNotice");
+    if (!notice) return;
+    var text = str(message).trim();
+    setNoteText(notice, text || WAITING);
+    notice.hidden = !text;
+  }
+
+  function setPanelStatus(message) {
+    var text = str(message).trim();
+    forEach(document.querySelectorAll(".event-panel"), function (panel) {
+      var body = panel.querySelector(".event-panel__body");
+      var status = panel.querySelector(".event-status");
+      if (body) body.hidden = !!text;
+      if (status) {
+        setNoteText(status, text || WAITING);
+        status.hidden = !text;
+      }
+    });
+  }
+
+  function renderStatus(message) {
+    showNotice(message);
+    setPanelStatus(message);
+  }
+
+  function renderHeader(event) {
+    var title = byId("eventTitle");
+    if (title) title.textContent = str(event.title).trim() || "Event";
+
+    var meta = byId("eventMeta");
+    if (meta) {
+      var counts = event.counts && typeof event.counts === "object" ? event.counts : {};
+      meta.textContent = countValue(counts.teams, 32) + " tim · " + countValue(counts.groups, 8) + " grup";
+    }
+
+    setSocial(byId("eventYouTube"), event.youtube_url);
+    setSocial(byId("eventTikTok"), event.tiktok_url);
+  }
+
+  function setSocial(link, url) {
+    if (!link) return;
+    var target = str(url).trim();
+    if (!target) {
+      link.hidden = true;
+      link.removeAttribute("href");
+      return;
+    }
+    link.href = target;
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener");
+    link.hidden = false;
+  }
+
+  function sideHTML(team, label) {
+    var slot = str(label).trim() || (team ? str(team.initials).trim() : "-") || "-";
+    return '<div class="event-match__side">' +
+      '<span class="event-slot">' + esc(slot) + "</span>" +
+      teamBadge(team, slot) +
+      "<b>" + esc(teamName(team, slot)) + "</b>" +
+      "</div>";
+  }
+
+  function matchCard(match) {
+    var current = match || {};
+    return '<article class="event-match">' +
+      '<div class="event-match__meta"><span>' + esc(formatDate(current.scheduled_at)) + "</span>" + statusHTML(current.status) + "</div>" +
+      '<div class="event-match__teams">' +
+        sideHTML(current.team1, current.team1_label) +
+        '<span class="event-match__score">' + esc(scoreText(current)) + "</span>" +
+        sideHTML(current.team2, current.team2_label) +
+      "</div>" +
+      "</article>";
+  }
+
+  function renderSchedule(event) {
+    var tbody = byId("eventStandings");
+    if (tbody) {
+      var standings = standingsFor(event, STATE.group);
+      if (!standings.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="note">Belum ada klasemen untuk grup ini.</td></tr>';
+      } else {
+        tbody.innerHTML = standings.map(function (standing, index) {
+          var row = standing || {};
+          var team = {
+            id: row.team_id,
+            name: row.name,
+            initials: row.initials,
+            logo_url: row.logo_url
+          };
+          return "<tr>" +
+            "<td>" + esc(valueOr(row.rank, index + 1)) + "</td>" +
+            '<td><span class="event-team-inline">' + teamBadge(team, row.initials || row.name) +
+              "<b>" + esc(teamName(team, row.name || "-")) + "</b></span></td>" +
+            "<td>" + esc(valueOr(row.played, "-")) + "</td>" +
+            "<td>" + esc(valueOr(row.wins, "-")) + "</td>" +
+            "<td>" + esc(valueOr(row.draws, "-")) + "</td>" +
+            "<td>" + esc(valueOr(row.losses, "-")) + "</td>" +
+            "<td>" + esc(formatDiff(row.score_diff)) + "</td>" +
+            "<td>" + esc(valueOr(row.points, "-")) + "</td>" +
+            "</tr>";
+        }).join("");
+      }
+    }
+
+    var matches = byId("eventMatches");
+    if (matches) {
+      var list = matchesFor(event, STATE.group);
+      matches.innerHTML = list.length
+        ? list.map(matchCard).join("")
+        : '<p class="note">Belum ada pertandingan untuk grup ini.</p>';
+    }
+  }
+
+  function winnerId(match) {
+    if (!match) return "";
+    if (match.winner_id != null && str(match.winner_id) !== "") return str(match.winner_id);
+    var first = Number(match.team1_score);
+    var second = Number(match.team2_score);
+    if (isFinite(first) && isFinite(second) && first !== second) {
+      if (first > second && match.team1 && match.team1.id != null) return str(match.team1.id);
+      if (second > first && match.team2 && match.team2.id != null) return str(match.team2.id);
+    }
+    return "";
+  }
+
+  function bracketSide(team, label, winner, score) {
+    var slot = str(label).trim() || (team ? str(team.initials).trim() : "-") || "-";
+    var highlighted = winner && team && str(team.id) === winner;
+    return '<div class="event-bracket__side' + (highlighted ? " is-winner" : "") + '">' +
+      teamBadge(team, slot) +
+      "<b>" + esc(teamName(team, slot)) + "</b>" +
+      '<span class="event-bracket__score">' + esc(valueOr(score, "-")) + "</span>" +
+      "</div>";
+  }
+
+  function bracketCard(match) {
+    var current = match || {};
+    var winner = winnerId(current);
+    var order = current.sort_order == null || current.sort_order === "" ? "" : "Pertandingan " + current.sort_order;
+    return '<article class="event-bracket__match">' +
+      (order ? '<span class="event-slot">' + esc(order) + "</span>" : "") +
+      bracketSide(current.team1, current.team1_label, winner, current.team1_score) +
+      bracketSide(current.team2, current.team2_label, winner, current.team2_score) +
+      '<div class="event-match__meta"><span>' + esc(scoreText(current)) + "</span><span>" +
+        esc(formatDate(current.scheduled_at)) + "</span>" + statusHTML(current.status) + "</div>" +
+      "</article>";
+  }
+
+  function renderBracket(event) {
+    var root = byId("eventBracket");
+    if (!root) return;
+    var bracket = event && event.bracket && typeof event.bracket === "object" ? event.bracket : {};
+    var html = '<div class="bracket-scroll"><div class="bracket-grid">';
+    forEach(STAGES, function (stage) {
+      var matches = sortedMatches(bracket[stage.key]);
+      html += '<section class="event-bracket__col"><h3>' + esc(stage.label) + '</h3><div class="event-bracket__col-body">';
+      html += matches.length
+        ? matches.map(bracketCard).join("")
+        : '<p class="note">Belum ada pertandingan.</p>';
+      html += "</div></section>";
+    });
+    html += "</div></div>";
+    root.innerHTML = html;
+  }
+
+  function renderChampion(event) {
+    var root = byId("eventChampion");
+    if (!root) return;
+    var champion = event && event.champion && typeof event.champion === "object" ? event.champion : null;
+    if (!champion || (!champion.name && !champion.initials)) {
+      root.innerHTML = '<div class="card"><div class="eyebrow">Champion</div><p class="note">' +
+        esc(NO_CHAMPION) + "</p></div>";
+      return;
+    }
+    root.innerHTML = '<div class="card event-champion">' +
+      teamBadge(champion, champion.initials || champion.name, true) +
+      "<div><div class=\"eyebrow\">Champion</div><h3>" + esc(teamName(champion, "-")) + "</h3></div>" +
+      "</div>";
+  }
+
+  function teamCard(team) {
+    var current = team || {};
+    var name = teamName(current, "-");
+    return '<button type="button" class="card event-team-card" data-event-team-id="' + esc(valueOr(current.id, "")) +
+      '" aria-label="Lihat roster ' + esc(name) + '">' +
+      teamBadge(current, current.initials || current.name, true) +
+      "<b>" + esc(name) + "</b>" +
+      '<span class="note">Slot ' + esc(valueOr(current.slot, "-")) + " · Grup " +
+      esc(valueOr(current.group_code, "-")) + "</span>" +
+      "</button>";
+  }
+
+  function renderTeams(event) {
+    var root = byId("eventTeams");
+    if (!root) return;
+    var teams = allTeams(event).filter(function (team) { return team && typeof team === "object"; });
+    if (!teams.length) {
+      root.innerHTML = '<div class="card"><p class="note">Belum ada tim peserta.</p></div>';
+      return;
+    }
+
+    var grouped = {};
+    forEach(teams, function (team) {
+      var code = str(team.group_code).trim().toUpperCase() || "LAIN";
+      if (!grouped[code]) grouped[code] = [];
+      grouped[code].push(team);
+    });
+
+    var codes = Object.keys(grouped).sort(function (a, b) {
+      var first = GROUPS.indexOf(a);
+      var second = GROUPS.indexOf(b);
+      if (first !== -1 && second !== -1) return first - second;
+      if (first !== -1) return -1;
+      if (second !== -1) return 1;
+      return a.localeCompare(b, "id");
+    });
+
+    root.innerHTML = '<div class="event-team-groups">' + codes.map(function (code) {
+      var cards = grouped[code].slice().sort(function (a, b) {
+        var order = sortVal(a.slot) - sortVal(b.slot);
+        if (order !== 0) return order;
+        return teamName(a, "").localeCompare(teamName(b, ""), "id");
+      }).map(teamCard).join("");
+      return '<section class="event-team-group"><h3>Grup ' + esc(code) + '</h3><div class="event-team-grid">' +
+        cards + "</div></section>";
+    }).join("") + "</div>";
+  }
+
+  function renderData(event) {
+    renderStatus("");
+    renderSchedule(event);
+    renderBracket(event);
+    renderChampion(event);
+    renderTeams(event);
+  }
+
+  function rosterGroup(title, players) {
+    var items = players.length
+      ? players.map(function (player, index) {
+          var current = player && typeof player === "object" ? player : {};
+          return '<div class="event-roster__item">' +
+            '<span class="event-roster__slot">' + esc(valueOr(current.slot, index + 1)) + "</span>" +
+            "<b>" + esc(valueOr(current.nickname, "-")) + "</b>" +
+            '<span class="event-roster__role">' + esc(valueOr(current.role, "-")) + "</span>" +
+            "</div>";
+        }).join("")
+      : '<p class="note">Belum tersedia.</p>';
+    return '<section class="event-roster__group"><h4>' + esc(title + " (" + players.length + ")") +
+      '</h4><div class="event-roster__grid">' + items + "</div></section>";
+  }
+
+  function rosterHTML(roster) {
+    var data = roster && typeof roster === "object" ? roster : {};
+    var main = arr(data.main);
+    var substitute = arr(data.substitute);
+    if (!main.length && !substitute.length) return '<p class="note">Roster belum tersedia.</p>';
+    return rosterGroup("Pemain Utama", main) + rosterGroup("Pemain Pengganti", substitute);
+  }
+
+  function openRosterModal(id) {
+    var modal = byId("eventRosterModal");
+    if (!modal) return;
+    var team = findTeam(id);
+    if (!team) return;
+
+    var title = byId("eventRosterTitle");
+    if (title) title.textContent = teamName(team, "-");
+    var body = byId("eventRosterBody");
+    if (body) body.innerHTML = rosterHTML(team.roster);
+
+    if (modal.hidden) {
+      lastFocus = document.activeElement;
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    modal.hidden = false;
+    var close = byId("eventRosterClose");
+    if (close) close.focus();
+  }
+
+  function closeRosterModal() {
+    var modal = byId("eventRosterModal");
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    document.body.style.overflow = previousOverflow;
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+    lastFocus = null;
+  }
+
+  function bindTabs() {
+    var tabs = byId("eventTabs");
+    if (!tabs) return;
+    tabs.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-event-tab]");
+      if (!button || !tabs.contains(button)) return;
+      var name = button.getAttribute("data-event-tab");
+      if (TABS.indexOf(name) === -1) return;
+      STATE.tab = name;
+      forEach(document.querySelectorAll("[data-event-tab]"), function (tab) {
+        var active = tab.getAttribute("data-event-tab") === name;
+        tab.classList.toggle("on", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      forEach(document.querySelectorAll("[data-event-panel]"), function (panel) {
+        panel.hidden = panel.getAttribute("data-event-panel") !== name;
+      });
+    });
+  }
+
+  function bindGroup() {
+    var select = byId("eventGroupSelect");
+    if (!select) return;
+    STATE.group = str(select.value).trim().toUpperCase() || GROUPS[0];
+    select.addEventListener("change", function () {
+      STATE.group = str(select.value).trim().toUpperCase() || GROUPS[0];
+      if (STATE.event) renderSchedule(STATE.event);
+    });
+  }
+
+  function bindModal() {
+    var modal = byId("eventRosterModal");
+    var close = byId("eventRosterClose");
+    if (close) close.addEventListener("click", closeRosterModal);
+    if (modal) {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) closeRosterModal();
+      });
+    }
+    document.addEventListener("click", function (event) {
+      var card = event.target.closest(".event-team-card[data-event-team-id]");
+      if (card) openRosterModal(card.getAttribute("data-event-team-id"));
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeRosterModal();
+    });
+  }
+
+  function init() {
+    if (STATE.ready) return;
+    STATE.ready = true;
+    if (!document.querySelector('[data-v="event"]')) return;
+
+    bindTabs();
+    bindGroup();
+    bindModal();
+    renderStatus(WAITING);
+
+    fetch("/api/public/event", { headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data || data.success !== true || !data.event || typeof data.event !== "object") {
+          throw new Error("Data event tidak tersedia");
+        }
+        STATE.event = data.event;
+        renderHeader(STATE.event);
+
+        var message = str(STATE.event.status_message).trim();
+        if (message) {
+          renderStatus(message);
+          return;
+        }
+        if (STATE.event.draw_locked === false || STATE.event.draw_locked === 0 || STATE.event.draw_locked === "0") {
+          renderStatus(WAITING);
+          return;
+        }
+        renderData(STATE.event);
+      })
+      .catch(function (error) {
+        console.error("Gagal memuat event:", error);
+        renderStatus("Data event gagal dimuat.");
+      });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
