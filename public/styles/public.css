@@ -424,6 +424,17 @@ a.kc:hover { background: var(--color-black); color: var(--color-white); }
 .event-toolbar label { margin: 0; }
 .event-toolbar select { margin-top: var(--space-1); min-width: 140px; background-color: var(--color-white); border-bottom: 2px solid var(--color-black); }
 .event-card h3 { margin: 0 0 var(--space-4); }
+.event-upcoming { border-left: 4px solid var(--color-red); }
+.event-upcoming [hidden] { display: none !important; }
+.event-upcoming__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.event-upcoming__head h3 { margin: 6px 0 0; }
+.event-upcoming__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.event-upcoming__teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-4); align-items: center; padding: var(--space-4) 0; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.event-upcoming__teams .event-match__side b { font-size: 15px; }
+.event-upcoming__score { font: 800 22px var(--font-display); white-space: nowrap; }
+.event-upcoming__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.event-upcoming__actions .btn.o { margin-left: 0; }
+.event-upcoming__actions .note { margin: 0; }
 .event-panel .table-wrap { overflow-x: auto; margin-top: var(--space-4); border: 1px solid var(--color-line); }
 .event-table { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
 .event-table th, .event-table td { padding: 10px 8px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: middle; white-space: nowrap; }
@@ -644,6 +655,9 @@ body.public-body .site-footer { flex: none; margin-top: auto; }
   .hero { padding-top: var(--space-6); }
   .creative-filters button, .tab { padding: 10px 14px; }
   .card { padding: var(--space-4); }
+  .event-upcoming__teams { gap: var(--space-2); }
+  .event-upcoming__teams .event-match__side b { font-size: 12px; }
+  .event-upcoming__score { font-size: 16px; }
   .site-footer .meta { flex-direction: column; }
   .ev { flex-wrap: wrap; }
   .match-result__main { grid-template-columns: 1fr; gap: 12px; }

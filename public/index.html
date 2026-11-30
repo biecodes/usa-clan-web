@@ -34,7 +34,7 @@
 
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/public.css?v=20261130h">
+<link rel="stylesheet" href="/styles/public.css?v=20261130i">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="public-body">
@@ -218,6 +218,22 @@
       <div class="event-panels">
         <section class="event-panel" data-event-panel="schedule" role="tabpanel">
           <div class="event-panel__body">
+            <div id="eventUpcoming" class="card event-upcoming">
+              <div class="event-upcoming__head">
+                <div>
+                  <div class="eyebrow">Pertandingan Berikutnya</div>
+                  <h3 id="eventUpcomingStage">TBA</h3>
+                </div>
+                <div id="eventUpcomingMeta" class="event-upcoming__meta">TBA</div>
+              </div>
+              <div id="eventUpcomingTeams" class="event-upcoming__teams"></div>
+              <div class="event-upcoming__actions">
+                <a id="eventUpcomingYouTube" class="btn o" href="#" target="_blank" rel="noopener" hidden>Tonton Live YouTube</a>
+                <a id="eventUpcomingTikTok" class="btn o" href="#" target="_blank" rel="noopener" hidden>Tonton Live TikTok</a>
+                <span id="eventUpcomingLiveNote" class="note" hidden>Link siaran langsung belum tersedia.</span>
+              </div>
+            </div>
+
             <div class="event-toolbar">
               <label for="eventGroupSelect">Grup</label>
               <select id="eventGroupSelect">
@@ -411,7 +427,7 @@
 </div>
 
 <script src="/script/index.js"></script>
-<script src="/script/event.js?v=20261130h"></script>
+<script src="/script/event.js?v=20261130i"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>

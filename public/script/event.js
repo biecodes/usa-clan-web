@@ -145,6 +145,38 @@
     });
   }
 
+  function stageLabel(match) {
+    var current = match || {};
+    var stage = str(current.stage).trim().toLowerCase();
+    if (stage === "group") {
+      var code = str(current.group_code).trim().toUpperCase();
+      var round = current.round_number ? " · Ronde " + current.round_number : "";
+      return (code ? "Grup " + code : "Jadwal Grup") + round;
+    }
+    for (var i = 0; i < STAGES.length; i++) {
+      if (STAGES[i].key === stage) return STAGES[i].label;
+    }
+    return "Pertandingan";
+  }
+
+  function upcomingMatch(event) {
+    var list = arr(event && event.matches).filter(function (match) {
+      return match && statusLabel(match.status) !== "Selesai";
+    });
+    if (!list.length) return null;
+    list.sort(function (a, b) {
+      var left = dateValue(a.scheduled_at);
+      var right = dateValue(b.scheduled_at);
+      if (left !== right) {
+        if (!left) return 1;
+        if (!right) return -1;
+        return left - right;
+      }
+      return sortVal(a.sort_order) - sortVal(b.sort_order);
+    });
+    return list[0] || null;
+  }
+
   function groupObject(event, code) {
     var groups = arr(event && event.groups);
     for (var i = 0; i < groups.length; i++) {
@@ -572,8 +604,44 @@
     }).join("") + "</div>";
   }
 
+  function renderUpcoming(event) {
+    var root = byId("eventUpcoming");
+    if (!root) return;
+
+    var match = upcomingMatch(event);
+    var current = match || placeholderMatches("", "", 1)[0];
+    var stage = byId("eventUpcomingStage");
+    if (stage) stage.textContent = match ? stageLabel(match) : TBA;
+
+    var meta = byId("eventUpcomingMeta");
+    if (meta) {
+      var when = match && current.scheduled_at ? formatDate(current.scheduled_at) : TBA;
+      meta.innerHTML = "<span>" + esc(when) + "</span>" + statusHTML(current.status);
+    }
+
+    var teams = byId("eventUpcomingTeams");
+    if (teams) {
+      var hasScore = current.team1_score != null || current.team2_score != null;
+      teams.innerHTML = sideHTML(current.team1, current.team1_label) +
+        '<span class="event-upcoming__score">' + esc(hasScore ? scoreText(current) : "VS") + "</span>" +
+        sideHTML(current.team2, current.team2_label);
+    }
+
+    var youtube = byId("eventUpcomingYouTube");
+    var tiktok = byId("eventUpcomingTikTok");
+    setSocial(youtube, event && event.youtube_url);
+    setSocial(tiktok, event && event.tiktok_url);
+
+    var note = byId("eventUpcomingLiveNote");
+    if (note) {
+      var hasLive = Boolean(youtube && !youtube.hidden) || Boolean(tiktok && !tiktok.hidden);
+      note.hidden = hasLive;
+    }
+  }
+
   function renderData(event) {
     renderStatus("");
+    renderUpcoming(event);
     renderSchedule(event);
     renderBracket(event);
     renderChampion(event);
