@@ -361,7 +361,7 @@ async function copyTextToClipboard(text) {
   return ok;
 }
 
-function showNewsSharePreview(item, url) {
+function showNewsSharePreview(item) {
   var box = $("newsShareBox");
   if (!box) return;
   var thumb = $("newsShareThumb");
@@ -376,8 +376,8 @@ function showNewsSharePreview(item, url) {
       thumb.hidden = true;
     }
   }
-  var input = $("newsShareUrl");
-  if (input) input.value = url;
+  var title = $("newsShareTitle");
+  if (title) title.textContent = item && item.title ? item.title : "Berita USA Squad";
   box.hidden = false;
 }
 
@@ -390,18 +390,18 @@ function hideNewsSharePreview() {
     thumb.alt = "";
     thumb.hidden = true;
   }
-  var input = $("newsShareUrl");
-  if (input) input.value = "";
+  var title = $("newsShareTitle");
+  if (title) title.textContent = "";
 }
 
 async function shareNewsLink(newsId, btn) {
   var item = PUBLIC_NEWS.find(function(n) { return String(n.id) === String(newsId); });
   var url = newsShareURL(newsId);
-  showNewsSharePreview(item, url);
+  showNewsSharePreview(item);
 
   var shareData = {
     title: item && item.title ? item.title : "Berita USA Squad",
-    text: item && item.excerpt ? item.excerpt : "Baca berita ini dari USA Squad.",
+    text: item && item.title ? item.title : "Berita USA Squad",
     url: url
   };
   if (NEWS_SHARE_FILE) shareData.files = [NEWS_SHARE_FILE];
