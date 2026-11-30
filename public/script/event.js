@@ -3,6 +3,8 @@
 
   var TBA = "TBA";
   var NO_CHAMPION = "Belum ditentukan";
+  var DEFAULT_YOUTUBE = "https://www.youtube.com/@USAEsportID";
+  var DEFAULT_TIKTOK = "https://www.tiktok.com/@usasquad.id";
   var GROUPS = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var TABS = ["schedule", "bracket", "champion", "teams"];
   var STAGES = [
@@ -366,8 +368,8 @@
     var meta = byId("eventMeta");
     if (meta) meta.textContent = "32 tim · 8 grup";
 
-    setSocial(byId("eventYouTube"), event.youtube_url);
-    setSocial(byId("eventTikTok"), event.tiktok_url);
+    setSocial(byId("eventYouTube"), event.youtube_url || DEFAULT_YOUTUBE);
+    setSocial(byId("eventTikTok"), event.tiktok_url || DEFAULT_TIKTOK);
   }
 
   function setSocial(link, url) {
@@ -629,8 +631,8 @@
 
     var youtube = byId("eventUpcomingYouTube");
     var tiktok = byId("eventUpcomingTikTok");
-    setSocial(youtube, event && event.youtube_url);
-    setSocial(tiktok, event && event.tiktok_url);
+    setSocial(youtube, (event && event.youtube_url) || DEFAULT_YOUTUBE);
+    setSocial(tiktok, (event && event.tiktok_url) || DEFAULT_TIKTOK);
 
     var note = byId("eventUpcomingLiveNote");
     if (note) {
