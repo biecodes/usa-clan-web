@@ -367,9 +367,6 @@
 
     var meta = byId("eventMeta");
     if (meta) meta.textContent = "32 tim · 8 grup";
-
-    setSocial(byId("eventYouTube"), event.youtube_url || DEFAULT_YOUTUBE);
-    setSocial(byId("eventTikTok"), event.tiktok_url || DEFAULT_TIKTOK);
   }
 
   function setSocial(link, url) {
