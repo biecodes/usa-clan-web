@@ -386,16 +386,16 @@ async function shareNewsLink(newsId, btn) {
     copied = false;
   }
   if (!copied) {
-    window.prompt("Bagikan link berita:", url);
+    window.prompt("Tautan berita:", url);
     return;
   }
 
   if (btn) {
     if (!btn.dataset.shareLabel) btn.dataset.shareLabel = btn.textContent;
-    btn.textContent = "LINK TERSALIN";
+    btn.textContent = "✈️ TERSALIN";
     if (shareButtonTimer) window.clearTimeout(shareButtonTimer);
     shareButtonTimer = window.setTimeout(function() {
-      btn.textContent = btn.dataset.shareLabel || "BAGIKAN LINK";
+      btn.textContent = btn.dataset.shareLabel || "✈️ BAGIKAN";
     }, 1800);
   }
 }
