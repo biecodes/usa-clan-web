@@ -79,6 +79,19 @@
     }) + " WIB";
   }
 
+  function formatShortDate(value) {
+    if (value == null || value === "") return "";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return date.toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta"
+    }) + " WIB";
+  }
+
   function statusLabel(raw) {
     var value = str(raw).trim().toLowerCase();
     if (["live", "ongoing", "running", "in_progress", "in-progress", "berlangsung"].indexOf(value) !== -1) {
@@ -206,12 +219,12 @@
         name: TBA,
         initials: TBA,
         group_code: code,
-        played: 0,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-        score_diff: 0,
-        points: 0
+        played: "-",
+        wins: "-",
+        draws: "-",
+        losses: "-",
+        score_diff: "-",
+        points: "-"
       });
     }
     return rows;
@@ -266,6 +279,19 @@
     var teams = allTeams(STATE.event);
     for (var i = 0; i < teams.length; i++) {
       if (teams[i] && str(teams[i].id) === str(id)) return teams[i];
+    }
+    return null;
+  }
+
+  function findTeamBySlot(slotKey) {
+    var key = str(slotKey).trim().toUpperCase();
+    var code = key.replace(/[^A-Z].*$/, "");
+    var slot = Number(key.replace(/^[A-Z]/, ""));
+    var teams = displayTeams(STATE.event);
+    for (var i = 0; i < teams.length; i++) {
+      var team = teams[i];
+      if (!team) continue;
+      if (str(team.group_code).trim().toUpperCase() === code && Number(team.slot) === slot) return team;
     }
     return null;
   }
@@ -424,12 +450,14 @@
     var current = match || {};
     var winner = winnerId(current);
     var order = current.sort_order == null || current.sort_order === "" ? "" : "Pertandingan " + current.sort_order;
+    var shortDate = formatShortDate(current.scheduled_at);
+    var meta = statusHTML(current.status);
+    if (shortDate) meta = "<span>" + esc(shortDate) + "</span>" + meta;
     return '<article class="event-bracket__match">' +
       (order ? '<span class="event-slot">' + esc(order) + "</span>" : "") +
       bracketSide(current.team1, current.team1_label, winner, current.team1_score) +
       bracketSide(current.team2, current.team2_label, winner, current.team2_score) +
-      '<div class="event-match__meta"><span>' + esc(scoreText(current)) + "</span><span>" +
-        esc(formatDate(current.scheduled_at)) + "</span>" + statusHTML(current.status) + "</div>" +
+      '<div class="event-match__meta">' + meta + "</div>" +
       "</article>";
   }
 
@@ -490,19 +518,22 @@
     var current = team || {};
     var name = teamName(current, TBA);
     var hasId = current.id != null && str(current.id) !== "";
+    var code = str(current.group_code).trim().toUpperCase() || "-";
+    var slot = valueOr(current.slot, "-");
+    var dataAttr = hasId
+      ? 'data-event-team-id="' + esc(current.id) + '"'
+      : 'data-event-team-slot="' + esc(code + slot) + '"';
+    var ariaLabel = hasId
+      ? "Lihat roster " + name
+      : "Lihat roster TBA Grup " + code + " Slot " + slot;
     var badge = hasId
       ? teamBadge(current, current.initials || current.name, true)
       : '<span class="event-team-badge event-team-badge--lg" aria-hidden="true">TBA</span>';
-    var open = hasId
-      ? '<button type="button" class="card event-team-card" data-event-team-id="' + esc(current.id) +
-        '" aria-label="Lihat roster ' + esc(name) + '">'
-      : '<div class="card event-team-card">';
-    var close = hasId ? "</button>" : "</div>";
-    return open + badge +
+    return '<button type="button" class="card event-team-card" ' + dataAttr +
+      ' aria-label="' + esc(ariaLabel) + '">' + badge +
       "<b>" + esc(name) + "</b>" +
-      '<span class="note">Slot ' + esc(valueOr(current.slot, "-")) + " · Grup " +
-      esc(valueOr(current.group_code, "-")) + "</span>" +
-      close;
+      '<span class="note">Slot ' + esc(slot) + " · Grup " + esc(code) + "</span>" +
+      "</button>";
   }
 
   function renderTeams(event) {
@@ -549,7 +580,7 @@
     renderTeams(event);
   }
 
-  function rosterGroup(title, players, total) {
+  function rosterGroup(title, players, total, emptyLabel) {
     var bySlot = {};
     forEach(players, function (player) {
       if (!player || typeof player !== "object") return;
@@ -562,8 +593,8 @@
       var current = bySlot[slot] || {};
       items += '<div class="event-roster__item">' +
         '<span class="event-roster__slot">' + slot + "</span>" +
-        "<b>" + esc(valueOr(current.nickname, "-")) + "</b>" +
-        '<span class="event-roster__role">' + esc(valueOr(current.role, "-")) + "</span>" +
+        "<b>" + esc(valueOr(current.nickname, emptyLabel)) + "</b>" +
+        '<span class="event-roster__role">' + esc(valueOr(current.role, emptyLabel)) + "</span>" +
         "</div>";
     }
 
@@ -571,22 +602,24 @@
       '</h4><div class="event-roster__grid">' + items + "</div></section>";
   }
 
-  function rosterHTML(roster) {
+  function rosterHTML(roster, emptyLabel) {
     var data = roster && typeof roster === "object" ? roster : {};
-    return rosterGroup("Pemain Utama", arr(data.main), 20) +
-      rosterGroup("Pemain Pengganti", arr(data.substitute), 5);
+    var fallback = emptyLabel || "-";
+    return rosterGroup("Pemain Utama", arr(data.main), 20, fallback) +
+      rosterGroup("Pemain Pengganti", arr(data.substitute), 5, fallback);
   }
 
-  function openRosterModal(id) {
+  function openRosterModal(id, slotKey) {
     var modal = byId("eventRosterModal");
     if (!modal) return;
-    var team = findTeam(id);
+    var team = id ? findTeam(id) : findTeamBySlot(slotKey);
     if (!team) return;
+    var isPlaceholder = str(team.id) === "";
 
     var title = byId("eventRosterTitle");
-    if (title) title.textContent = teamName(team, "-");
+    if (title) title.textContent = isPlaceholder ? TBA : teamName(team, TBA);
     var body = byId("eventRosterBody");
-    if (body) body.innerHTML = rosterHTML(team.roster);
+    if (body) body.innerHTML = rosterHTML(isPlaceholder ? null : team.roster, isPlaceholder ? TBA : "-");
 
     if (modal.hidden) {
       lastFocus = document.activeElement;
@@ -647,8 +680,12 @@
       });
     }
     document.addEventListener("click", function (event) {
-      var card = event.target.closest(".event-team-card[data-event-team-id]");
-      if (card) openRosterModal(card.getAttribute("data-event-team-id"));
+      var card = event.target.closest(".event-team-card[data-event-team-id], .event-team-card[data-event-team-slot]");
+      if (!card || !card.closest("#eventTeams")) return;
+      openRosterModal(
+        card.getAttribute("data-event-team-id"),
+        card.getAttribute("data-event-team-slot")
+      );
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") closeRosterModal();

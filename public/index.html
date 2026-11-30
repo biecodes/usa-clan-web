@@ -17,7 +17,7 @@
 
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/public.css">
+<link rel="stylesheet" href="/styles/public.css?v=20261130b">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="public-body">
@@ -204,8 +204,10 @@
             <div class="event-toolbar">
               <label for="eventGroupSelect">Grup</label>
               <select id="eventGroupSelect">
-                <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
-                <option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option>
+                <option value="A">TEAM A</option><option value="B">TEAM B</option>
+                <option value="C">TEAM C</option><option value="D">TEAM D</option>
+                <option value="E">TEAM E</option><option value="F">TEAM F</option>
+                <option value="G">TEAM G</option><option value="H">TEAM H</option>
               </select>
             </div>
 
@@ -215,8 +217,9 @@
                 <table class="event-table">
                   <thead>
                     <tr>
-                      <th scope="col">No</th><th scope="col">Tim</th><th scope="col">Main</th><th scope="col">M</th>
-                      <th scope="col">D</th><th scope="col">K</th><th scope="col">SG</th><th scope="col">Poin</th>
+                      <th scope="col">No</th><th scope="col">Tim</th><th scope="col">Main</th>
+                      <th scope="col">Menang</th><th scope="col">Seri</th><th scope="col">Kalah</th>
+                      <th scope="col">Selisih Gol</th><th scope="col">Poin</th>
                     </tr>
                   </thead>
                   <tbody id="eventStandings">
@@ -383,7 +386,7 @@
 </div>
 
 <script src="/script/index.js"></script>
-<script src="/script/event.js"></script>
+<script src="/script/event.js?v=20261130b"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>
