@@ -28,11 +28,6 @@
   function valueOr(value, fallback) { return value == null || value === "" ? fallback : value; }
   function arr(value) { return Array.isArray(value) ? value : []; }
   function sortVal(value) { var n = Number(value); return isFinite(n) ? n : 0; }
-  function countValue(value, fallback) {
-    if (value == null || value === "") return fallback;
-    var n = Number(value);
-    return isFinite(n) ? n : fallback;
-  }
 
   function mediaURL(value) {
     var raw = str(value).trim();
@@ -228,10 +223,7 @@
     if (title) title.textContent = str(event.title).trim() || "Event";
 
     var meta = byId("eventMeta");
-    if (meta) {
-      var counts = event.counts && typeof event.counts === "object" ? event.counts : {};
-      meta.textContent = countValue(counts.teams, 32) + " tim · " + countValue(counts.groups, 8) + " grup";
-    }
+    if (meta) meta.textContent = "32 tim · 8 grup";
 
     setSocial(byId("eventYouTube"), event.youtube_url);
     setSocial(byId("eventTikTok"), event.tiktok_url);
@@ -434,27 +426,32 @@
     renderTeams(event);
   }
 
-  function rosterGroup(title, players) {
-    var items = players.length
-      ? players.map(function (player, index) {
-          var current = player && typeof player === "object" ? player : {};
-          return '<div class="event-roster__item">' +
-            '<span class="event-roster__slot">' + esc(valueOr(current.slot, index + 1)) + "</span>" +
-            "<b>" + esc(valueOr(current.nickname, "-")) + "</b>" +
-            '<span class="event-roster__role">' + esc(valueOr(current.role, "-")) + "</span>" +
-            "</div>";
-        }).join("")
-      : '<p class="note">Belum tersedia.</p>';
-    return '<section class="event-roster__group"><h4>' + esc(title + " (" + players.length + ")") +
+  function rosterGroup(title, players, total) {
+    var bySlot = {};
+    forEach(players, function (player) {
+      if (!player || typeof player !== "object") return;
+      var slot = Number(player.slot);
+      if (slot >= 1 && slot <= total) bySlot[slot] = player;
+    });
+
+    var items = "";
+    for (var slot = 1; slot <= total; slot++) {
+      var current = bySlot[slot] || {};
+      items += '<div class="event-roster__item">' +
+        '<span class="event-roster__slot">' + slot + "</span>" +
+        "<b>" + esc(valueOr(current.nickname, "-")) + "</b>" +
+        '<span class="event-roster__role">' + esc(valueOr(current.role, "-")) + "</span>" +
+        "</div>";
+    }
+
+    return '<section class="event-roster__group"><h4>' + esc(title + " (" + total + ")") +
       '</h4><div class="event-roster__grid">' + items + "</div></section>";
   }
 
   function rosterHTML(roster) {
     var data = roster && typeof roster === "object" ? roster : {};
-    var main = arr(data.main);
-    var substitute = arr(data.substitute);
-    if (!main.length && !substitute.length) return '<p class="note">Roster belum tersedia.</p>';
-    return rosterGroup("Pemain Utama", main) + rosterGroup("Pemain Pengganti", substitute);
+    return rosterGroup("Pemain Utama", arr(data.main), 20) +
+      rosterGroup("Pemain Pengganti", arr(data.substitute), 5);
   }
 
   function openRosterModal(id) {

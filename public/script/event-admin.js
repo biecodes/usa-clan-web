@@ -615,7 +615,7 @@
     } catch (error) {
       setMessage(message, error.message, "error");
     } finally {
-      button.disabled = false;
+      applyLockState();
     }
   }
 
@@ -940,6 +940,15 @@
       ranks.push({ team_id: teamId, rank: i + 1 });
     }
 
+    if (ranks.length !== 4) {
+      setMessage(
+        message,
+        "Pilih ke-4 tim untuk menentukan peringkat grup " + group + ".",
+        "error"
+      );
+      return;
+    }
+
     try {
       await request(
         "/api/admin/event/groups/" + encodeURIComponent(group) + "/ranks",
@@ -1086,6 +1095,13 @@
       validateLogo(file);
     } catch (error) {
       this.value = "";
+      releaseObjectUrl();
+      state.logoFile = null;
+      if (state.pendingLogoKey && !state.removeLogo) {
+        showLogoPreview("/media/" + encodeURIComponent(state.pendingLogoKey));
+      } else {
+        hideLogoPreview();
+      }
       setMessage(message, error.message, "error");
       return;
     }
@@ -1247,7 +1263,7 @@
     } catch (error) {
       setMessage(message, error.message, "error");
     } finally {
-      button.disabled = false;
+      applyLockState();
     }
   });
 
@@ -1284,7 +1300,7 @@
     } catch (error) {
       setMessage($("drawMessage"), error.message, "error");
     } finally {
-      button.disabled = false;
+      applyLockState();
     }
   });
 
@@ -1309,7 +1325,7 @@
     } catch (error) {
       setMessage($("drawMessage"), error.message, "error");
     } finally {
-      button.disabled = false;
+      applyLockState();
     }
   });
 
