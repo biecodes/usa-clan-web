@@ -103,6 +103,7 @@ function injectNewsMeta(html, meta) {
     '<meta property="og:title" content="' + escapeMeta(meta.title) + '">',
     '<meta property="og:description" content="' + escapeMeta(meta.description) + '">',
     '<meta property="og:url" content="' + escapeMeta(meta.url) + '">',
+    '<link rel="canonical" href="' + escapeMeta(meta.url) + '">',
     '<meta property="og:image" content="' + escapeMeta(meta.image) + '">',
     '<meta property="og:image:secure_url" content="' + escapeMeta(meta.image) + '">',
     '<meta name="twitter:card" content="summary_large_image">',
@@ -114,6 +115,7 @@ function injectNewsMeta(html, meta) {
 
   return html
     .replace(/<meta name="description"[^>]*>\s*/i, "")
+    .replace(/<link rel="canonical"[^>]*>\s*/i, "")
     .replace(/<meta[^>]+(?:property|name)="(?:og:[^"]+|twitter:[^"]+)"[^>]*>\s*/gi, "")
     .replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace("</head>", tags + "\n</head>");
