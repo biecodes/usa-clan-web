@@ -118,7 +118,7 @@
   padding: var(--space-12) var(--gutter) 0;
   padding-inline: max(var(--gutter), calc((100% - var(--container)) / 2));
 }
-.hero-slide--image { display: grid; place-items: center; background: var(--color-black); }
+.hero-slide--image { position: relative; display: grid; place-items: center; background: var(--color-black); }
 .hero-slide--image img { display: block; width: 100%; height: 100%; min-height: 560px; object-fit: contain; }
 .hero-arrow {
   position: absolute;
@@ -187,6 +187,19 @@
 .hero .btn:hover { background: var(--color-black); color: var(--color-white); border-color: var(--color-black); }
 .hero .btn.o { background: transparent; color: var(--color-white); border-color: var(--color-white); }
 .hero .btn.o:hover { background: var(--color-white); color: var(--color-black); }
+.hero .hero-banner__cta {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(var(--space-6), 6vw, var(--space-16));
+  z-index: 1;
+  margin: 0;
+  transform: translateX(-50%);
+  background: var(--color-red);
+  color: var(--color-white);
+  border-color: var(--color-white);
+  white-space: nowrap;
+}
+.hero .hero-banner__cta:hover { background: var(--color-white); color: var(--color-black); border-color: var(--color-white); }
 
 .badge { display: grid; place-items: center; align-self: stretch; min-height: 320px; padding: var(--space-6) 0; }
 .badge .lg { --o: 2px; width: min(100%, 420px); height: 100%; min-height: 300px; }
