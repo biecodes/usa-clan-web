@@ -190,7 +190,7 @@
 .hero .hero-banner__cta {
   position: absolute;
   left: 50%;
-  bottom: var(--space-12);
+  bottom: var(--space-3);
   z-index: 1;
   margin: 0;
   transform: translateX(-50%);
