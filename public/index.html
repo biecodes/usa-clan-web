@@ -34,7 +34,7 @@
 
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/public.css?v=20261130k">
+<link rel="stylesheet" href="/styles/public.css?v=20261201a">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="public-body">
@@ -60,17 +60,30 @@
   <!-- ========== LANDING ========== -->
   <div class="view on" data-v="landing">
     <header id="top" class="hero">
-      <div class="hero-meta label">
-        <span class="kick">DELTA FORCE / MULTI-GAME</span>
-        <span class="kick">[ EST 2026 ]</span>
+      <div class="hero-track" id="heroTrack">
+        <section class="hero-slide hero-slide--text" aria-label="USA Squad — Official Esport Organization">
+          <div class="hero-meta label">
+            <span class="kick">DELTA FORCE / MULTI-GAME</span>
+            <span class="kick">[ EST 2026 ]</span>
+          </div>
+          <div class="hero-copy">
+            <h1><span>OFFICIAL ESPORT</span><span>ORGANIZATION.</span><span class="r">EST 2026.</span></h1>
+            <p class="slogan">WE’RE NOT THE TARGET. <b>WE’RE THE THREAT</b></p>
+            <a class="btn" href="#team">EXPLORE TEAMS</a><a class="btn o" href="#join">JOIN US</a>
+          </div>
+          <div class="badge"><span class="lg lgl" role="img" aria-label="Logo USA Squad"></span></div>
+          <div class="wordmark" aria-hidden="true">USA SQUAD</div>
+        </section>
+        <section class="hero-slide hero-slide--image" aria-label="Banner USA Squad">
+          <img src="/assets/banner-drive.jpg" alt="Banner USA Squad" fetchpriority="high">
+        </section>
       </div>
-      <div>
-        <h1><span>OFFICIAL ESPORT</span><span>ORGANIZATION.</span><span class="r">EST 2026.</span></h1>
-        <p class="slogan">WE’RE NOT THE TARGET. <b>WE’RE THE THREAT</b></p>
-        <a class="btn" href="#team">EXPLORE TEAMS</a><a class="btn o" href="#join">JOIN US</a>
+      <button class="hero-arrow hero-arrow--prev" type="button" data-hero-slide="-1" aria-label="Banner sebelumnya">‹</button>
+      <button class="hero-arrow hero-arrow--next" type="button" data-hero-slide="1" aria-label="Banner berikutnya">›</button>
+      <div class="hero-dots" role="group" aria-label="Pilih banner">
+        <button class="hero-dot is-active" type="button" data-hero-go="0" aria-label="Banner 1" aria-current="true"></button>
+        <button class="hero-dot" type="button" data-hero-go="1" aria-label="Banner 2"></button>
       </div>
-      <div class="badge"><span class="lg lgl" role="img" aria-label="Logo USA Squad"></span></div>
-      <div class="wordmark" aria-hidden="true">USA SQUAD</div>
     </header>
 
     <div class="stats" id="stats"></div>
@@ -422,8 +435,8 @@
   <img id="lightboxImage" src="" alt="Preview karya">
 </div>
 
-<script src="/script/index.js"></script>
-<script src="/script/event.js?v=20261130k"></script>
+<script src="/script/index.js?v=20261201a"></script>
+<script src="/script/event.js?v=20261201a"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>

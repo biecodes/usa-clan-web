@@ -918,3 +918,54 @@ function route(){var k=location.hash.replace("#","");var v=ROUTES[k]||"landing";
  document.querySelectorAll("nav a.l,nav a.j").forEach(function(a){a.classList.toggle("act",a.getAttribute("href")==="#"+k)});
  window.scrollTo({top:0,behavior:"instant"})}
 window.addEventListener("hashchange",route);route();
+
+/* Banner slide depan: panah kiri/kanan, titik, dan geser di layar sentuh */
+(function initHeroSlider() {
+  var track = $("heroTrack");
+  if (!track) return;
+  var slides = Array.prototype.slice.call(track.querySelectorAll(".hero-slide"));
+  if (slides.length < 2) return;
+  var dots = Array.prototype.slice.call(document.querySelectorAll(".hero-dot[data-hero-go]"));
+  var arrows = Array.prototype.slice.call(document.querySelectorAll("[data-hero-slide]"));
+  var current = 0;
+
+  function show(index) {
+    current = (index + slides.length) % slides.length;
+    track.style.transform = "translateX(-" + (current * 100) + "%)";
+    slides.forEach(function(slide, i) {
+      var active = i === current;
+      slide.setAttribute("aria-hidden", active ? "false" : "true");
+      slide.inert = !active;
+    });
+    dots.forEach(function(dot, i) {
+      var active = i === current;
+      dot.classList.toggle("is-active", active);
+      if (active) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+    });
+  }
+
+  arrows.forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      show(current + Number(btn.getAttribute("data-hero-slide") || 0));
+    });
+  });
+  dots.forEach(function(dot) {
+    dot.addEventListener("click", function() {
+      show(Number(dot.getAttribute("data-hero-go") || 0));
+    });
+  });
+
+  var startX = null;
+  track.addEventListener("touchstart", function(e) {
+    startX = e.touches[0].clientX;
+  }, { passive: true });
+  track.addEventListener("touchend", function(e) {
+    if (startX === null) return;
+    var delta = e.changedTouches[0].clientX - startX;
+    startX = null;
+    if (Math.abs(delta) > 40) show(current + (delta < 0 ? 1 : -1));
+  }, { passive: true });
+
+  show(0);
+})();
