@@ -927,11 +927,18 @@ window.addEventListener("hashchange",route);route();
   if (slides.length < 2) return;
   var dots = Array.prototype.slice.call(document.querySelectorAll(".hero-dot[data-hero-go]"));
   var arrows = Array.prototype.slice.call(document.querySelectorAll("[data-hero-slide]"));
+  var heroImage = track.querySelector(".hero-slide--image img");
   var current = 0;
+
+  function syncHeight() {
+    var active = slides[current];
+    if (active) track.style.height = active.offsetHeight + "px";
+  }
 
   function show(index) {
     current = (index + slides.length) % slides.length;
     track.style.transform = "translateX(-" + (current * 100) + "%)";
+    syncHeight();
     slides.forEach(function(slide, i) {
       var active = i === current;
       slide.setAttribute("aria-hidden", active ? "false" : "true");
@@ -966,6 +973,10 @@ window.addEventListener("hashchange",route);route();
     startX = null;
     if (Math.abs(delta) > 40) show(current + (delta < 0 ? 1 : -1));
   }, { passive: true });
+
+  window.addEventListener("resize", syncHeight);
+  if (heroImage && !heroImage.complete) heroImage.addEventListener("load", syncHeight);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncHeight);
 
   show(0);
 })();
