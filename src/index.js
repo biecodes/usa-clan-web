@@ -4408,7 +4408,7 @@ if (
   request.method === "GET"
 ) {
   const match = await env.DB.prepare(`
-    SELECT id, opponent, match_type, scheduled_at, opponent_logo
+    SELECT id, opponent, match_type, scheduled_at, opponent_logo, notes
     FROM matches
     WHERE status = 'Upcoming'
       AND scheduled_at >= ?
@@ -4443,21 +4443,6 @@ if (
     success: true,
     results: results.results || []
   });
-}
-if (
-  url.pathname === "/api/public/next-match" &&
-  request.method === "GET"
-) {
-  const match = await env.DB.prepare(`
-    SELECT id, opponent, match_type, scheduled_at, opponent_logo, notes
-    FROM matches
-    WHERE status = 'Upcoming'
-      AND scheduled_at >= ?
-    ORDER BY scheduled_at ASC
-    LIMIT 1
-  `).bind(new Date().toISOString()).first();
-
-  return json({ success: true, match: match || null });
 }
 // Semua jadwal pertandingan mendatang untuk publik
 if (

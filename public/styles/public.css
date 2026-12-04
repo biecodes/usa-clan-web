@@ -374,6 +374,7 @@ a.kc:hover { background: var(--color-black); color: var(--color-white); }
 .ev:last-child { border: 0; }
 .ev small { color: var(--color-muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .ev b { display: block; font-size: 14px; }
+.ev-note { display: block; margin-top: 4px; color: var(--color-muted); font-size: 12px; line-height: 1.5; text-transform: none; letter-spacing: normal; }
 .tag { font-size: 10px; font-weight: 700; letter-spacing: .12em; padding: 4px 8px; border: 1px solid currentColor; border-radius: 0; color: var(--color-ok); white-space: nowrap; }
 .sc { font: 800 22px var(--font-display); margin: 0; line-height: 1; }
 .match-result { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-line); }

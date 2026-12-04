@@ -252,6 +252,7 @@ async function loadNextMatch() {
 
     const opponent = $("nextOpponent");
     const date = $("nextDate");
+    const matchNote = $("nextMatchNote");
     const logo = $("nextOpponentLogo");
     const homeOpponent = $("homeOpponent");
     const homeMatchDate = $("homeMatchDate");
@@ -259,6 +260,7 @@ async function loadNextMatch() {
     if (!data.success || !data.match) {
       if (opponent) opponent.textContent = "Belum ada pertandingan";
       if (date) date.textContent = "Jadwal pertandingan berikutnya belum tersedia.";
+      if (matchNote) { matchNote.textContent = ""; matchNote.style.display = "none"; }
       if (logo) logo.style.display = "none";
       if (homeOpponent) homeOpponent.textContent = "Belum ada jadwal";
       if (homeMatchDate) homeMatchDate.textContent = "Jadwal pertandingan belum tersedia.";
@@ -296,6 +298,12 @@ async function loadNextMatch() {
         minute: "2-digit",
         timeZone: "Asia/Jakarta"
       }) + " WIB";
+    }
+
+    if (matchNote) {
+      const notes = String(match.notes || "").trim();
+      matchNote.textContent = notes;
+      matchNote.style.display = notes ? "block" : "none";
     }
 
     if (logo) {
@@ -860,6 +868,7 @@ async function loadMatchCenter() {
               <small>${esc(match.match_type)}</small>
               <b>USA SQUAD VS ${esc(match.opponent.toUpperCase())}</b>
               <small>${esc(date)} WIB</small>
+              ${match.notes ? `<div class="ev-note">${esc(match.notes)}</div>` : ""}
             </div>
             ${opponentLogo
               ? `<img src="${opponentLogo}" alt="" style="width:42px;height:42px;object-fit:contain">`
