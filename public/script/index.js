@@ -252,6 +252,7 @@ async function loadNextMatch() {
 
     const opponent = $("nextOpponent");
     const date = $("nextDate");
+    const matchMap = $("nextMatchMap");
     const matchNote = $("nextMatchNote");
     const logo = $("nextOpponentLogo");
     const homeOpponent = $("homeOpponent");
@@ -261,6 +262,7 @@ async function loadNextMatch() {
       if (opponent) opponent.textContent = "Belum ada pertandingan";
       if (date) date.textContent = "Jadwal pertandingan berikutnya belum tersedia.";
       if (matchNote) { matchNote.textContent = ""; matchNote.style.display = "none"; }
+      if (matchMap) { matchMap.textContent = ""; matchMap.style.display = "none"; }
       if (logo) logo.style.display = "none";
       if (homeOpponent) homeOpponent.textContent = "Belum ada jadwal";
       if (homeMatchDate) homeMatchDate.textContent = "Jadwal pertandingan belum tersedia.";
@@ -298,6 +300,12 @@ async function loadNextMatch() {
         minute: "2-digit",
         timeZone: "Asia/Jakarta"
       }) + " WIB";
+    }
+
+    if (matchMap) {
+      const mapName = String(match.map_name || "").trim();
+      matchMap.textContent = mapName ? "MAP: " + mapName.toUpperCase() : "";
+      matchMap.style.display = mapName ? "block" : "none";
     }
 
     if (matchNote) {
@@ -829,6 +837,7 @@ async function loadMatchCenter() {
             </div>
             <div class="match-result__meta">
               <span>${esc(match.match_type)}</span>
+              ${match.map_name ? `<span>Map: ${esc(match.map_name)}</span>` : ""}
               <span>${esc(date)}</span>
             </div>
           </article>
@@ -865,7 +874,7 @@ async function loadMatchCenter() {
         return `
           <div class="ev">
             <div>
-              <small>${esc(match.match_type)}</small>
+              <small>${esc(match.match_type)}${match.map_name ? " • MAP " + esc(String(match.map_name).toUpperCase()) : ""}</small>
               <b>USA SQUAD VS ${esc(match.opponent.toUpperCase())}</b>
               <small>${esc(date)} WIB</small>
               ${match.notes ? `<div class="ev-note">${esc(match.notes)}</div>` : ""}

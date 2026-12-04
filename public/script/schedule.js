@@ -84,6 +84,7 @@ function editSchedule(match) {
 
   document.getElementById("opponent").value = match.opponent;
   document.getElementById("matchType").value = match.match_type;
+  document.getElementById("mapName").value = match.map_name || "";
 
   const date = new Date(match.scheduled_at);
   const localDate = new Date(
@@ -160,7 +161,7 @@ async function loadSchedules() {
     const message = document.getElementById("listMessage");
 
     list.innerHTML =
-      '<tr><td colspan="5" class="empty">Memuat jadwal...</td></tr>';
+      '<tr><td colspan="6" class="empty">Memuat jadwal...</td></tr>';
 
     try {
       const response = await fetch("/api/admin/matches");
@@ -174,7 +175,7 @@ async function loadSchedules() {
 
       if (matches.length === 0) {
         list.innerHTML =
-          '<tr><td colspan="5" class="empty">Belum ada jadwal pertandingan.</td></tr>';
+          '<tr><td colspan="6" class="empty">Belum ada jadwal pertandingan.</td></tr>';
         message.textContent = "Total jadwal: 0";
         return;
       }
@@ -213,6 +214,9 @@ opponentCell.appendChild(opponentName);
         const typeCell = document.createElement("td");
         typeCell.textContent = match.match_type;
 
+        const mapCell = document.createElement("td");
+        mapCell.textContent = match.map_name || "-";
+
         const statusCell = document.createElement("td");
         const badge = document.createElement("span");
         badge.className = "status";
@@ -244,7 +248,7 @@ if (match.status === "Upcoming") {
   actionCell.append(deleteBtn);
 }
 
-row.append(dateCell, opponentCell, typeCell, statusCell, actionCell);
+row.append(dateCell, opponentCell, typeCell, mapCell, statusCell, actionCell);
 list.appendChild(row);
       });
 
@@ -252,7 +256,7 @@ list.appendChild(row);
 
     } catch (error) {
       list.innerHTML =
-        '<tr><td colspan="5" class="empty">Gagal memuat jadwal.</td></tr>';
+        '<tr><td colspan="6" class="empty">Gagal memuat jadwal.</td></tr>';
       message.textContent = error.message;
       message.className = "message error";
     }
@@ -366,6 +370,7 @@ async function enterMatchResult(match) {
       const payload = {
         opponent: document.getElementById("opponent").value.trim(),
         match_type: document.getElementById("matchType").value,
+        map_name: document.getElementById("mapName").value,
         scheduled_at: scheduledDate.toISOString(),
         notes: document.getElementById("notes").value.trim(),
         opponent_logo: opponentLogo

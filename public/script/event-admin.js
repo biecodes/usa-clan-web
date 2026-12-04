@@ -17,6 +17,23 @@
   ];
   var ALLOWED_LOGO_TYPES = ["image/jpeg", "image/png", "image/webp"];
   var MAX_LOGO_SIZE = 2 * 1024 * 1024;
+  var MAP_OPTIONS = [
+    "Ascension",
+    "Cracked",
+    "Trench Lines",
+    "Threshold",
+    "Shafted",
+    "Trainwreck",
+    "Cyclone",
+    "Fault",
+    "Knife Edge",
+    "Monument",
+    "Aftershock",
+    "Akh Canal",
+    "Coliseum",
+    "The Mog",
+    "Zenith Port"
+  ];
 
   var state = {
     settings: {},
@@ -838,6 +855,20 @@
     return games;
   }
 
+  function mapSelect(id, currentValue) {
+    var select = el("select", { id: id });
+    select.appendChild(el("option", { value: "", text: "Pilih map" }));
+
+    var current = String(currentValue || "").trim();
+    var names = MAP_OPTIONS.slice();
+    if (current && names.indexOf(current) === -1) names.unshift(current);
+    names.forEach(function (name) {
+      select.appendChild(el("option", { value: name, text: name }));
+    });
+    select.value = current;
+    return select;
+  }
+
   function renderDetailGameRows() {
     var root = $("detailGames");
     if (!root) return;
@@ -868,13 +899,10 @@
           el("span", { class: "detail-game-no", text: "Game " + game.game_number }),
           el("div", { class: "field" }, [
             el("label", { for: "detail-game-" + game.game_number + "-map", text: "Map" }),
-            el("input", {
-              type: "text",
-              id: "detail-game-" + game.game_number + "-map",
-              maxlength: "80",
-              placeholder: "Nama map",
-              value: game.map_name || ""
-            })
+            mapSelect(
+              "detail-game-" + game.game_number + "-map",
+              game.map_name || ""
+            )
           ]),
           el("div", { class: "field" }, [
             el("label", { for: "detail-game-" + game.game_number + "-winner", text: "Pemenang" }),

@@ -3156,6 +3156,7 @@ const validGameRoles = [
           const matchType = String(data.match_type || "Scrim").trim();
           const scheduledAt = String(data.scheduled_at || "").trim();
           const notes = String(data.notes || "").trim();
+          const mapName = String(data.map_name || "").trim();
           const opponentLogo = String(data.opponent_logo || "").trim();
 
           if (!opponent || !scheduledAt) {
@@ -3165,10 +3166,14 @@ const validGameRoles = [
             }, 400);
           }
 
-          if (opponent.length > 100 || matchType.length > 50) {
+          if (
+            opponent.length > 100 ||
+            matchType.length > 50 ||
+            mapName.length > 80
+          ) {
             return json({
               success: false,
-              message: "Nama lawan atau jenis pertandingan terlalu panjang"
+              message: "Nama lawan, jenis pertandingan, atau map terlalu panjang"
             }, 400);
           }
 
@@ -3213,13 +3218,14 @@ const validGameRoles = [
 
           const result = await env.DB.prepare(
             `INSERT INTO matches
-              (opponent, match_type, scheduled_at, notes, opponent_logo)
-             VALUES (?, ?, ?, ?, ?)`
+              (opponent, match_type, scheduled_at, notes, map_name, opponent_logo)
+             VALUES (?, ?, ?, ?, ?, ?)`
           ).bind(
             opponent,
             matchType || "Scrim",
             normalizedDate,
             notes || null,
+            mapName || null,
             opponentLogo || null
           ).run();
 
@@ -3230,6 +3236,7 @@ const validGameRoles = [
           }, 201);
 
         } catch (error) {
+          console.error("Gagal menambahkan jadwal pertandingan", error);
           return json({
             success: false,
             message: "Gagal menambahkan jadwal pertandingan"
@@ -3252,6 +3259,7 @@ const validGameRoles = [
           const matchType = String(data.match_type || "").trim();
           const scheduledAt = String(data.scheduled_at || "").trim();
           const notes = String(data.notes || "").trim();
+          const mapName = String(data.map_name || "").trim();
           const opponentLogo = String(data.opponent_logo || "").trim();
 
           if (!opponent || !matchType || !scheduledAt) {
@@ -3261,10 +3269,14 @@ const validGameRoles = [
             }, 400);
           }
 
-          if (opponent.length > 100 || matchType.length > 50) {
+          if (
+            opponent.length > 100 ||
+            matchType.length > 50 ||
+            mapName.length > 80
+          ) {
             return json({
               success: false,
-              message: "Nama lawan atau jenis pertandingan terlalu panjang"
+              message: "Nama lawan, jenis pertandingan, atau map terlalu panjang"
             }, 400);
           }
 
@@ -3325,6 +3337,7 @@ const validGameRoles = [
                 match_type = ?,
                 scheduled_at = ?,
                 notes = ?,
+                map_name = ?,
                 opponent_logo = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
@@ -3333,6 +3346,7 @@ const validGameRoles = [
             matchType,
             parsedDate.toISOString(),
             notes || null,
+            mapName || null,
             logoToSave,
             matchId
           ).run();
@@ -5405,7 +5419,7 @@ if (
   request.method === "GET"
 ) {
   const match = await env.DB.prepare(`
-    SELECT id, opponent, match_type, scheduled_at, opponent_logo, notes
+    SELECT id, opponent, match_type, scheduled_at, opponent_logo, notes, map_name
     FROM matches
     WHERE status = 'Upcoming'
       AND scheduled_at >= ?
@@ -5430,7 +5444,8 @@ if (
       opponent_logo,
       usa_score,
       opponent_score,
-      result
+      result,
+      map_name
     FROM matches
     WHERE status = 'Completed'
     ORDER BY scheduled_at DESC
@@ -5453,7 +5468,8 @@ if (
       match_type,
       scheduled_at,
       opponent_logo,
-      notes
+      notes,
+      map_name
     FROM matches
     WHERE status = 'Upcoming'
       AND scheduled_at >= ?
