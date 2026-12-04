@@ -34,7 +34,7 @@
 
 <link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/public.css?v=20261204b">
+<link rel="stylesheet" href="/styles/public.css?v=20261204c">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body class="public-body">
@@ -279,6 +279,14 @@
                 <p class="note">TBA</p>
               </div>
             </div>
+
+            <div class="card event-card event-results">
+              <h3>HASIL PERTANDINGAN</h3>
+              <p class="note">Klik salah satu hasil untuk melihat statistik pemain dan Man of the Match.</p>
+              <div id="eventResultsList" class="event-match-list">
+                <p class="note">Belum ada hasil pertandingan.</p>
+              </div>
+            </div>
           </div>
           <div class="card event-status" hidden><p class="note"></p></div>
         </section>
@@ -432,13 +440,26 @@
   </div>
 </div>
 
+<div id="eventMatchModal" class="event-modal" hidden>
+  <div class="event-modal__dialog event-match-modal card" role="dialog" aria-modal="true" aria-labelledby="eventMatchTitle">
+    <button id="eventMatchClose" class="event-modal__close" type="button" aria-label="Tutup detail pertandingan">&times;</button>
+    <div class="eyebrow">Hasil Pertandingan</div>
+    <h3 id="eventMatchTitle">Memuat...</h3>
+    <div id="eventMatchMeta" class="event-match__meta"></div>
+    <div id="eventMatchTabs" class="tabs event-match-tabs" role="tablist" aria-label="Detail pertandingan"></div>
+    <div id="eventMatchPanels" class="event-match-panels">
+      <p class="note">Memuat detail pertandingan...</p>
+    </div>
+  </div>
+</div>
+
 <div id="imageLightbox" onclick="closeLightbox()">
   <span class="lightbox-close">&times;</span>
   <img id="lightboxImage" src="" alt="Preview karya">
 </div>
 
 <script src="/script/index.js?v=20261204b"></script>
-<script src="/script/event.js?v=20261204b"></script>
+<script src="/script/event.js?v=20261204c"></script>
 <script src="/script/creative-public.js"></script>
 <script src="/script/lightbox.js"></script>
 <script src="/script/nav.js"></script>

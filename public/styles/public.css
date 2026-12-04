@@ -529,6 +529,10 @@ a.kc:hover { background: var(--color-black); color: var(--color-white); }
 .event-team-badge--lg { width: 72px; height: 72px; font-size: 22px; }
 .event-match-list { display: grid; gap: var(--space-3); }
 .event-match { padding: var(--space-4); border: 1px solid var(--color-line); }
+.event-match--clickable { cursor: pointer; transition: border-color .18s ease, transform .18s ease; }
+.event-match--clickable:hover, .event-match--clickable:focus-visible { border-color: var(--color-red); transform: translateY(-1px); }
+.event-match--clickable:focus-visible { outline: 2px solid var(--color-red); outline-offset: 2px; }
+.event-results .note { margin: calc(var(--space-2) * -1) 0 var(--space-3); }
 .event-match__meta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); color: var(--color-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .event-match__teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-3); align-items: center; }
 .event-match__side { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
@@ -640,6 +644,52 @@ a.kc:hover { background: var(--color-black); color: var(--color-white); }
 .event-roster__slot { color: var(--color-muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
 .event-roster__role { color: var(--color-muted); font-size: 11px; text-align: right; }
 
+/* Modal detail hasil pertandingan */
+.event-match-modal { width: min(940px, 100%); }
+.event-match-tabs { flex-wrap: wrap; margin: var(--space-4) 0; }
+.event-match-panel[hidden] { display: none !important; }
+.event-match-poster {
+  padding: var(--space-6);
+  color: var(--color-white);
+  background:
+    linear-gradient(135deg, rgba(201, 0, 0, .32), transparent 55%),
+    var(--color-black);
+  border-top: 5px solid var(--color-red);
+  text-align: center;
+}
+.event-match-poster__brand { color: var(--color-white); font: 700 12px var(--font-display); letter-spacing: .18em; text-transform: uppercase; }
+.event-match-poster__eyebrow { margin-top: var(--space-2); color: var(--color-red); font: 900 clamp(20px, 4vw, 34px) var(--font-display); letter-spacing: .02em; text-transform: uppercase; }
+.event-match-poster__teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-4); align-items: center; margin: var(--space-8) 0 var(--space-4); }
+.event-match-poster__team { display: grid; justify-items: center; gap: var(--space-2); min-width: 0; }
+.event-match-poster__team .event-team-badge { border: 1px solid rgba(245, 245, 243, .22); background: rgba(245, 245, 243, .1); color: var(--color-white); }
+.event-match-poster__team b { font-family: var(--font-display); font-size: clamp(14px, 2.4vw, 20px); overflow-wrap: anywhere; }
+.event-match-poster__score { color: var(--color-white); font: 900 clamp(36px, 8vw, 70px) var(--font-display); line-height: 1; white-space: nowrap; }
+.event-match-poster__winner { color: var(--color-white); font-size: 14px; font-weight: 700; }
+.event-match-poster__motm { display: grid; gap: 2px; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid rgba(245, 245, 243, .18); }
+.event-match-poster__motm span { color: var(--color-red); font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.event-match-poster__motm b { font-family: var(--font-display); font-size: 20px; }
+.event-match-poster__motm small { color: var(--color-white); opacity: .72; font-size: 12px; }
+.event-match-poster__date { margin-top: var(--space-4); color: rgba(245, 245, 243, .6); font-size: 11px; }
+.event-match-poster__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.event-match-poster__actions .btn.o { margin-left: 0; }
+.event-match-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.event-match-links .btn { margin-left: 0; }
+.event-match-stat-title { margin: var(--space-6) 0 var(--space-3); }
+.event-stat-group { margin-top: var(--space-4); }
+.event-stat-group h4 { margin: 0 0 var(--space-2); font-size: 14px; }
+.event-stat-scroll { overflow-x: auto; border: 1px solid var(--color-line); }
+.event-stat-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 12px; }
+.event-stat-table th, .event-stat-table td { padding: 8px 10px; border-bottom: 1px solid var(--color-line); text-align: center; white-space: nowrap; }
+.event-stat-table th { background: var(--color-gray-soft); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+.event-stat-table th:first-child, .event-stat-table td:first-child { text-align: left; }
+.event-stat-player { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.event-stat-player b { font-size: 12px; overflow-wrap: anywhere; }
+.event-stat-player small { color: var(--color-muted); font-size: 10px; }
+.event-stat-commander { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; background: var(--color-red); color: var(--color-white); font-size: 9px; font-weight: 800; }
+.event-game-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); padding: var(--space-4); border-left: 4px solid var(--color-red); background: var(--color-gray-soft); }
+.event-game-summary span { display: block; color: var(--color-muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.event-game-summary b { display: block; margin-top: 2px; font-size: 14px; }
+
 /* ---------- Responsif ---------- */
 @media (max-width: 900px) {
   .hero-slide--text { grid-template-columns: 1fr; }
@@ -750,6 +800,10 @@ body.public-body .site-footer { flex: none; margin-top: auto; }
   .bracket-grid { min-width: 1080px; }
   .event-modal__dialog { padding: var(--space-4); }
   .event-bracket__match { min-width: 0; }
+  .event-match-poster { padding: var(--space-4); }
+  .event-match-poster__teams { grid-template-columns: 1fr; gap: var(--space-3); }
+  .event-match-poster__score { order: 3; }
+  .event-game-summary { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-track { transition: none !important; }

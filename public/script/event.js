@@ -14,9 +14,18 @@
     { key: "final", label: "Final", count: 1 }
   ];
 
-  var STATE = { event: null, tab: "schedule", group: "A", ready: false };
+  var STATE = {
+    event: null,
+    tab: "schedule",
+    group: "A",
+    ready: false,
+    matchDetail: null
+  };
   var lastFocus = null;
   var previousOverflow = "";
+  var matchLastFocus = null;
+  var matchPreviousOverflow = "";
+  var matchRequestToken = 0;
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -398,10 +407,26 @@
       "</div>";
   }
 
+  function formatBestOf(value) {
+    var number = Number(value);
+    return number === 3 || number === 5 ? "BO" + number : "BO1";
+  }
+
+  function isFinished(match) {
+    return Boolean(match) && statusLabel(match.status) === "Selesai";
+  }
+
   function matchCard(match) {
     var current = match || {};
-    return '<article class="event-match">' +
-      '<div class="event-match__meta"><span>' + esc(formatDate(current.scheduled_at)) + "</span>" + statusHTML(current.status) + "</div>" +
+    var clickable = isFinished(current) && str(current.id) !== "";
+    var attrs = clickable
+      ? ' data-event-match-id="' + esc(current.id) + '" tabindex="0" role="button" aria-label="Lihat detail hasil pertandingan"'
+      : "";
+    var formats = Number(current.best_of) > 1
+      ? "<span>" + esc(formatBestOf(current.best_of)) + "</span>"
+      : "";
+    return '<article class="event-match' + (clickable ? " event-match--clickable" : "") + '"' + attrs + ">" +
+      '<div class="event-match__meta"><span>' + esc(formatDate(current.scheduled_at)) + "</span>" + formats + statusHTML(current.status) + "</div>" +
       '<div class="event-match__teams">' +
         sideHTML(current.team1, current.team1_label) +
         '<span class="event-match__score">' + esc(scoreText(current)) + "</span>" +
@@ -447,6 +472,453 @@
         ? list.map(matchCard).join("")
         : '<p class="note">Belum ada pertandingan untuk grup ini.</p>';
     }
+
+    renderResults(event);
+  }
+
+  function renderResults(event) {
+    var root = byId("eventResultsList");
+    if (!root) return;
+
+    var list = arr(event && event.matches).filter(isFinished).slice().sort(function (a, b) {
+      return dateValue(b.scheduled_at) - dateValue(a.scheduled_at) ||
+        sortVal(b.id) - sortVal(a.id);
+    });
+
+    root.innerHTML = list.length
+      ? list.map(matchCard).join("")
+      : '<p class="note">Belum ada hasil pertandingan.</p>';
+  }
+
+  function findMatch(id) {
+    var matches = arr(STATE.event && STATE.event.matches);
+    for (var i = 0; i < matches.length; i++) {
+      if (matches[i] && str(matches[i].id) === str(id)) return matches[i];
+    }
+    return null;
+  }
+
+  function statNumber(value) {
+    var number = Number(value);
+    return isFinite(number) ? number : 0;
+  }
+
+  function aggregateStats(stats) {
+    var map = {};
+    arr(stats).forEach(function (row) {
+      if (!row || str(row.player_id) === "") return;
+      var key = str(row.player_id);
+      if (!map[key]) {
+        map[key] = Object.assign({}, row, {
+          points: 0,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          revives: 0
+        });
+      }
+      map[key].points += statNumber(row.points);
+      map[key].kills += statNumber(row.kills);
+      map[key].deaths += statNumber(row.deaths);
+      map[key].assists += statNumber(row.assists);
+      map[key].revives += statNumber(row.revives);
+    });
+    return Object.keys(map).map(function (key) {
+      return map[key];
+    });
+  }
+
+  function playerOrder(a, b) {
+    var aType = a && a.player_type === "substitute" ? 2 : 1;
+    var bType = b && b.player_type === "substitute" ? 2 : 1;
+    return aType - bType || statNumber(a && a.slot) - statNumber(b && b.slot);
+  }
+
+  function statTableHTML(team, rows, title) {
+    var list = arr(rows).slice().sort(playerOrder);
+    if (!list.length) {
+      return '<section class="event-stat-group"><h4>' + esc(title) + "</h4>" +
+        '<p class="note">Statistik pemain belum diisi.</p></section>';
+    }
+
+    return '<section class="event-stat-group"><h4>' + esc(title) + "</h4>" +
+      '<div class="event-stat-scroll"><table class="event-stat-table">' +
+      "<thead><tr><th>Pemain</th><th>Poin</th><th>Kill</th><th>Death</th><th>Assist</th><th>Revive</th></tr></thead><tbody>" +
+      list.map(function (row) {
+        return "<tr>" +
+          '<td><span class="event-stat-player"><b>' + esc(valueOr(row.nickname, "-")) + "</b>" +
+          '<small>' + esc(valueOr(row.role, "")) + "</small>" +
+          (row.is_commander ? ' <span class="event-stat-commander" title="Komandan tim">K</span>' : "") +
+          "</span></td>" +
+          "<td>" + esc(valueOr(row.points, 0)) + "</td>" +
+          "<td>" + esc(valueOr(row.kills, 0)) + "</td>" +
+          "<td>" + esc(valueOr(row.deaths, 0)) + "</td>" +
+          "<td>" + esc(valueOr(row.assists, 0)) + "</td>" +
+          "<td>" + esc(valueOr(row.revives, 0)) + "</td>" +
+          "</tr>";
+      }).join("") +
+      "</tbody></table></div></section>";
+  }
+
+  function matchPlayerStatsHTML(match, stats, gameNumber) {
+    var rows = arr(stats).filter(function (row) {
+      return gameNumber == null || Number(row.game_number) === Number(gameNumber);
+    });
+    var aggregate = gameNumber == null ? aggregateStats(rows) : rows;
+    var team1 = match && match.team1 ? match.team1 : null;
+    var team2 = match && match.team2 ? match.team2 : null;
+    var rows1 = aggregate.filter(function (row) {
+      return team1 && str(row.team_id) === str(team1.id);
+    });
+    var rows2 = aggregate.filter(function (row) {
+      return team2 && str(row.team_id) === str(team2.id);
+    });
+
+    return statTableHTML(team1, rows1, teamName(team1, "Tim 1")) +
+      statTableHTML(team2, rows2, teamName(team2, "Tim 2"));
+  }
+
+  function posterHTML(match) {
+    var team1 = match && match.team1 ? match.team1 : null;
+    var team2 = match && match.team2 ? match.team2 : null;
+    var winner = match && match.winner_id
+      ? (str(match.winner_id) === str(team1 && team1.id) ? team1 : team2)
+      : null;
+    var motm = match && match.motm ? match.motm : null;
+
+    return '<div class="event-match-poster">' +
+      '<div class="event-match-poster__brand">USA ROAD TO GLORY</div>' +
+      '<div class="event-match-poster__eyebrow">HASIL PERTANDINGAN · ' + esc(formatBestOf(match && match.best_of)) + "</div>" +
+      '<div class="event-match-poster__teams">' +
+        '<div class="event-match-poster__team">' + teamBadge(team1, TBA, true) +
+          "<b>" + esc(teamName(team1, "TBA")) + "</b></div>" +
+        '<div class="event-match-poster__score">' + esc(scoreText(match)) + "</div>" +
+        '<div class="event-match-poster__team">' + teamBadge(team2, TBA, true) +
+          "<b>" + esc(teamName(team2, "TBA")) + "</b></div>" +
+      "</div>" +
+      '<div class="event-match-poster__winner">Pemenang: ' +
+        esc(winner ? teamName(winner, "-") : "Belum ditentukan") + "</div>" +
+      '<div class="event-match-poster__motm">' +
+        "<span>MAN OF THE MATCH</span>" +
+        "<b>" + esc(motm ? motm.nickname : "Belum dipilih") + "</b>" +
+        (motm ? "<small>" + esc(valueOr(motm.reason, "-")) + "</small>" : "") +
+      "</div>" +
+      '<div class="event-match-poster__date">' + esc(formatDate(match && match.scheduled_at)) + "</div>" +
+      "</div>";
+  }
+
+  function matchLinksHTML(match) {
+    var links = "";
+    if (match && match.youtube_url) {
+      links += '<a class="btn o" href="' + esc(match.youtube_url) + '" target="_blank" rel="noopener">YouTube</a>';
+    }
+    if (match && match.tiktok_url) {
+      links += '<a class="btn o" href="' + esc(match.tiktok_url) + '" target="_blank" rel="noopener">TikTok</a>';
+    }
+    return links ? '<div class="event-match-links">' + links + "</div>" : "";
+  }
+
+  function totalMatchPanelHTML(match, stats) {
+    return '<div class="event-match-panel" data-match-panel="total">' +
+      posterHTML(match) +
+      '<div class="event-match-poster__actions">' +
+        '<button type="button" class="btn btn--sm" id="eventMatchPosterDownload">UNDUH POSTER</button>' +
+        matchLinksHTML(match) +
+      "</div>" +
+      '<h4 class="event-match-stat-title">Statistik Total Seri</h4>' +
+      matchPlayerStatsHTML(match, stats, null) +
+      "</div>";
+  }
+
+  function gameMatchPanelHTML(match, stats, gameNumber) {
+    var game = arr(match && match.games).filter(function (item) {
+      return Number(item && item.game_number) === Number(gameNumber);
+    })[0] || {};
+    var winner = game.winner_team_id
+      ? (str(game.winner_team_id) === str(match.team1 && match.team1.id) ? match.team1 : match.team2)
+      : null;
+
+    return '<div class="event-match-panel" data-match-panel="game-' + gameNumber + '" hidden>' +
+      '<div class="event-game-summary">' +
+        "<div><span>Game " + gameNumber + "</span><b>" + esc(valueOr(game.map_name, "Map belum diisi")) + "</b></div>" +
+        "<div><span>Pemenang</span><b>" + esc(winner ? teamName(winner, "-") : "Belum ditentukan") + "</b></div>" +
+      "</div>" +
+      matchPlayerStatsHTML(match, stats, gameNumber) +
+      "</div>";
+  }
+
+  function renderMatchModal(detail) {
+    var match = detail && detail.match ? detail.match : {};
+    var stats = detail && Array.isArray(detail.stats) ? detail.stats : [];
+    var title = byId("eventMatchTitle");
+    var meta = byId("eventMatchMeta");
+    var tabs = byId("eventMatchTabs");
+    var panels = byId("eventMatchPanels");
+
+    STATE.matchDetail = detail;
+
+    if (title) {
+      title.textContent = teamName(match.team1, match.team1_label) +
+        " vs " + teamName(match.team2, match.team2_label);
+    }
+    if (meta) {
+      meta.innerHTML = "<span>" + esc(stageLabel(match)) + "</span>" +
+        "<span>" + esc(formatBestOf(match.best_of)) + "</span>" +
+        "<span>" + esc(formatDate(match.scheduled_at)) + "</span>" +
+        statusHTML(match.status);
+    }
+
+    var games = arr(match.games);
+    if (tabs) {
+      tabs.innerHTML = '<button type="button" class="tab on" data-match-tab="total" role="tab" aria-selected="true">Total seri</button>' +
+        games.map(function (game) {
+          return '<button type="button" class="tab" data-match-tab="game-' + esc(game.game_number) + '" role="tab" aria-selected="false">Game ' + esc(game.game_number) + "</button>";
+        }).join("");
+    }
+
+    if (panels) {
+      panels.innerHTML = totalMatchPanelHTML(match, stats) +
+        games.map(function (game) {
+          return gameMatchPanelHTML(match, stats, game.game_number);
+        }).join("");
+    }
+
+    var download = byId("eventMatchPosterDownload");
+    if (download) {
+      download.addEventListener("click", function () {
+        downloadMatchPoster(detail);
+      });
+    }
+  }
+
+  function openMatchModal(id) {
+    var modal = byId("eventMatchModal");
+    if (!modal) return;
+
+    var preview = findMatch(id);
+    var title = byId("eventMatchTitle");
+    var meta = byId("eventMatchMeta");
+    var tabs = byId("eventMatchTabs");
+    var panels = byId("eventMatchPanels");
+
+    STATE.matchDetail = null;
+    if (title) title.textContent = preview
+      ? teamName(preview.team1, preview.team1_label) + " vs " + teamName(preview.team2, preview.team2_label)
+      : "Detail Pertandingan";
+    if (meta) meta.innerHTML = preview
+      ? "<span>" + esc(stageLabel(preview)) + "</span><span>" + esc(formatDate(preview.scheduled_at)) + "</span>" + statusHTML(preview.status)
+      : "";
+    if (tabs) tabs.innerHTML = "";
+    if (panels) panels.innerHTML = '<p class="note">Memuat detail pertandingan...</p>';
+
+    if (modal.hidden) {
+      matchLastFocus = document.activeElement;
+      matchPreviousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    modal.hidden = false;
+    var close = byId("eventMatchClose");
+    if (close) close.focus();
+
+    var requestToken = ++matchRequestToken;
+    fetch("/api/public/event/matches/" + encodeURIComponent(id), {
+      headers: { Accept: "application/json" }
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        if (requestToken !== matchRequestToken) return;
+        if (!data || data.success !== true || !data.match) {
+          throw new Error("Detail pertandingan tidak tersedia");
+        }
+        renderMatchModal(data);
+      })
+      .catch(function (error) {
+        if (requestToken !== matchRequestToken) return;
+        console.error("Gagal memuat detail pertandingan:", error);
+        if (panels) {
+          panels.innerHTML = '<p class="note">Gagal memuat detail pertandingan. Silakan coba lagi.</p>';
+        }
+      });
+  }
+
+  function closeMatchModal() {
+    var modal = byId("eventMatchModal");
+    if (!modal || modal.hidden) return;
+    matchRequestToken += 1;
+    STATE.matchDetail = null;
+    modal.hidden = true;
+    document.body.style.overflow = matchPreviousOverflow;
+    if (matchLastFocus && typeof matchLastFocus.focus === "function") matchLastFocus.focus();
+    matchLastFocus = null;
+  }
+
+  function bindMatchTabs() {
+    var tabs = byId("eventMatchTabs");
+    if (!tabs) return;
+    tabs.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-match-tab]");
+      if (!button || !tabs.contains(button)) return;
+      var name = button.getAttribute("data-match-tab");
+      forEach(tabs.querySelectorAll("[data-match-tab]"), function (tab) {
+        var active = tab.getAttribute("data-match-tab") === name;
+        tab.classList.toggle("on", active);
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      forEach(document.querySelectorAll("#eventMatchPanels [data-match-panel]"), function (panel) {
+        panel.hidden = panel.getAttribute("data-match-panel") !== name;
+      });
+    });
+  }
+
+  function bindMatchModal() {
+    var modal = byId("eventMatchModal");
+    var close = byId("eventMatchClose");
+    if (close) close.addEventListener("click", closeMatchModal);
+    if (modal) {
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) closeMatchModal();
+      });
+    }
+
+    document.addEventListener("click", function (event) {
+      var card = event.target.closest(
+        "#eventResultsList .event-match[data-event-match-id], #eventMatches .event-match[data-event-match-id]"
+      );
+      if (!card) return;
+      openMatchModal(card.getAttribute("data-event-match-id"));
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeMatchModal();
+      if (event.key !== "Enter" && event.key !== " ") return;
+      var card = event.target.closest(
+        "#eventResultsList .event-match[data-event-match-id], #eventMatches .event-match[data-event-match-id]"
+      );
+      if (!card) return;
+      event.preventDefault();
+      openMatchModal(card.getAttribute("data-event-match-id"));
+    });
+  }
+
+  function fitCanvasText(ctx, text, maxWidth, startSize, weight) {
+    var size = startSize;
+    do {
+      ctx.font = weight + " " + size + "px Arial, sans-serif";
+      if (ctx.measureText(text).width <= maxWidth) return size;
+      size -= 2;
+    } while (size > 20);
+    return size;
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    var words = str(text).split(/\s+/).filter(Boolean);
+    var lines = [];
+    var line = "";
+    words.forEach(function (word) {
+      var next = line ? line + " " + word : word;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    });
+    if (line) lines.push(line);
+    return lines.length ? lines : ["-"];
+  }
+
+  function posterFileName(match) {
+    var one = teamName(match && match.team1, "tim-1");
+    var two = teamName(match && match.team2, "tim-2");
+    return ("hasil-" + one + "-vs-" + two)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") + ".png";
+  }
+
+  function downloadMatchPoster(detail) {
+    var match = detail && detail.match ? detail.match : null;
+    if (!match) return;
+
+    var canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1350;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#171717";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#C90000";
+    ctx.fillRect(0, 0, canvas.width, 22);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#F5F5F3";
+    ctx.font = "700 28px Arial, sans-serif";
+    ctx.fillText("USA ROAD TO GLORY", 540, 130);
+    ctx.fillStyle = "#C90000";
+    ctx.font = "900 58px Arial, sans-serif";
+    ctx.fillText("HASIL PERTANDINGAN", 540, 218);
+
+    ctx.fillStyle = "#777777";
+    ctx.font = "700 24px Arial, sans-serif";
+    ctx.fillText(stageLabel(match).toUpperCase() + " · " + formatBestOf(match.best_of), 540, 270);
+
+    ctx.fillStyle = "#F5F5F3";
+    var team1 = teamName(match.team1, "TBA");
+    var team2 = teamName(match.team2, "TBA");
+    ctx.font = "900 54px Arial, sans-serif";
+    wrapCanvasText(ctx, team1, 780).slice(0, 2).forEach(function (line, index) {
+      ctx.fillText(line, 540, 390 + index * 62);
+    });
+    ctx.fillStyle = "#C90000";
+    ctx.font = "900 150px Arial, sans-serif";
+    ctx.fillText(scoreText(match), 540, 690);
+    ctx.fillStyle = "#F5F5F3";
+    ctx.font = "900 54px Arial, sans-serif";
+    wrapCanvasText(ctx, team2, 780).slice(0, 2).forEach(function (line, index) {
+      ctx.fillText(line, 540, 785 + index * 62);
+    });
+
+    var winner = match.winner_id
+      ? (str(match.winner_id) === str(match.team1 && match.team1.id) ? match.team1 : match.team2)
+      : null;
+    ctx.fillStyle = "#F5F5F3";
+    ctx.font = "700 30px Arial, sans-serif";
+    ctx.fillText("PEMENANG", 540, 920);
+    ctx.fillStyle = "#C90000";
+    ctx.font = "900 44px Arial, sans-serif";
+    ctx.fillText(winner ? teamName(winner, "-") : "BELUM DITENTUKAN", 540, 972);
+
+    ctx.fillStyle = "#777777";
+    ctx.font = "700 24px Arial, sans-serif";
+    ctx.fillText("MAN OF THE MATCH", 540, 1070);
+    ctx.fillStyle = "#F5F5F3";
+    ctx.font = "900 42px Arial, sans-serif";
+    ctx.fillText(match.motm ? match.motm.nickname : "BELUM DIPILIH", 540, 1122);
+    ctx.fillStyle = "#C90000";
+    ctx.font = "700 28px Arial, sans-serif";
+    ctx.fillText(match.motm ? valueOr(match.motm.reason, "-") : "-", 540, 1168);
+
+    ctx.fillStyle = "#777777";
+    ctx.font = "400 22px Arial, sans-serif";
+    ctx.fillText(formatDate(match.scheduled_at), 540, 1275);
+
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = posterFileName(match);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+    }, "image/png");
   }
 
   function winnerId(match) {
@@ -767,6 +1239,8 @@
     bindTabs();
     bindGroup();
     bindModal();
+    bindMatchTabs();
+    bindMatchModal();
     renderStatus("");
     renderData(null);
 

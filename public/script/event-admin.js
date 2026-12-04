@@ -31,7 +31,12 @@
     pendingLogoKey: "",
     logoFile: null,
     removeLogo: false,
-    logoObjectUrl: null
+    logoObjectUrl: null,
+    matchDetail: null,
+    matchDetailGame: 1,
+    matchDetailGames: [],
+    matchDetailStats: {},
+    matchDetailTeams: { team1: null, team2: null }
   };
 
   function $(id) {
@@ -295,12 +300,28 @@
         placeholder: "Peran",
         value: found && found.role ? found.role : ""
       });
+      var children = [
+        el("span", { class: "roster-no", text: String(i) }),
+        nickname,
+        role
+      ];
+
+      if (type === "main") {
+        var commander = el("input", {
+          type: "checkbox",
+          id: "roster-" + type + "-" + i + "-commander",
+          checked: Boolean(found && found.is_commander)
+        });
+        children.push(
+          el("label", {
+            class: "roster-commander",
+            title: "Tandai sebagai komandan tim"
+          }, [commander, el("span", { text: "K" })])
+        );
+      }
+
       container.appendChild(
-        el("div", { class: "roster-slot" }, [
-          el("span", { class: "roster-no", text: String(i) }),
-          nickname,
-          role
-        ])
+        el("div", { class: "roster-slot" + (type === "main" ? " roster-slot--main" : "") }, children)
       );
     }
   }
@@ -412,6 +433,7 @@
 
   function collectPlayers() {
     var players = [];
+    var commanderCount = 0;
     ["main", "substitute"].forEach(function (type) {
       var count = type === "main" ? 20 : 5;
       for (var i = 1; i <= count; i++) {
@@ -423,11 +445,19 @@
             "Lengkapi nickname dan peran pada slot " + type + " nomor " + i + "."
           );
         }
+        var commanderInput =
+          type === "main" ? $("roster-" + type + "-" + i + "-commander") : null;
+        var isCommander = Boolean(commanderInput && commanderInput.checked);
+        if (isCommander) commanderCount += 1;
+        if (commanderCount > 1) {
+          throw new Error("Hanya satu pemain yang boleh menjadi komandan.");
+        }
         players.push({
           type: type,
           slot: i,
           nickname: nickname,
-          role: role
+          role: role,
+          is_commander: isCommander
         });
       }
     });
@@ -675,6 +705,16 @@
       saveMatch(match, false);
     });
 
+    var detail = el("button", {
+      type: "button",
+      class: "secondary",
+      id: "match-detail-" + match.id,
+      text: "Detail"
+    });
+    detail.addEventListener("click", function () {
+      openMatchDetail(match);
+    });
+
     return el("tr", null, [
       el("td", { text: info }),
       el("td", { text: teams }),
@@ -682,7 +722,7 @@
       el("td", null, [status]),
       el("td", null, [score1]),
       el("td", null, [score2]),
-      el("td", null, [save])
+      el("td", null, [save, detail])
     ]);
   }
 
@@ -741,6 +781,498 @@
       );
     } finally {
       if (button) button.disabled = false;
+    }
+  }
+
+  /* ---------- Detail hasil pertandingan ---------- */
+
+  function detailTeamById(id) {
+    var matches = (state.teams || []).filter(function (team) {
+      return String(team.id) === String(id);
+    });
+    return matches[0] || null;
+  }
+
+  function detailTeamPlayers(team) {
+    if (!team) return [];
+    var roster = team.roster || {};
+    return (roster.main || []).concat(roster.substitute || []);
+  }
+
+  function detailPlayerLabel(team, player) {
+    var name = (team && team.name ? team.name : "Tim") + " — " + (player.nickname || "-");
+    return player.is_commander ? name + " (K)" : name;
+  }
+
+  function detailGameArray() {
+    var bestOf = Number($("detailBestOf").value) || 1;
+    var games = state.matchDetailGames || [];
+    var result = [];
+    for (var i = 1; i <= bestOf; i++) {
+      var current = games.filter(function (game) {
+        return Number(game.game_number) === i;
+      })[0];
+      result.push(current || {
+        game_number: i,
+        map_name: "",
+        winner_team_id: null
+      });
+    }
+    return result;
+  }
+
+  function captureDetailGames() {
+    var bestOf = Number($("detailBestOf").value) || 1;
+    var games = [];
+    for (var i = 1; i <= bestOf; i++) {
+      var map = $("detail-game-" + i + "-map");
+      var winner = $("detail-game-" + i + "-winner");
+      if (!map || !winner) continue;
+      games.push({
+        game_number: i,
+        map_name: map.value.trim(),
+        winner_team_id: winner.value ? Number(winner.value) : null
+      });
+    }
+    state.matchDetailGames = games;
+    return games;
+  }
+
+  function renderDetailGameRows() {
+    var root = $("detailGames");
+    if (!root) return;
+    var team1 = detailTeamById($("detailTeam1").value);
+    var team2 = detailTeamById($("detailTeam2").value);
+    var games = detailGameArray();
+    root.innerHTML = "";
+
+    games.forEach(function (game) {
+      var winner = el("select", {
+        id: "detail-game-" + game.game_number + "-winner"
+      });
+      winner.appendChild(el("option", { value: "", text: "Belum ada pemenang" }));
+      if (team1) {
+        winner.appendChild(
+          el("option", { value: String(team1.id), text: team1.name || "Tim 1" })
+        );
+      }
+      if (team2) {
+        winner.appendChild(
+          el("option", { value: String(team2.id), text: team2.name || "Tim 2" })
+        );
+      }
+      winner.value = game.winner_team_id ? String(game.winner_team_id) : "";
+
+      root.appendChild(
+        el("div", { class: "detail-game-row" }, [
+          el("span", { class: "detail-game-no", text: "Game " + game.game_number }),
+          el("div", { class: "field" }, [
+            el("label", { for: "detail-game-" + game.game_number + "-map", text: "Map" }),
+            el("input", {
+              type: "text",
+              id: "detail-game-" + game.game_number + "-map",
+              maxlength: "80",
+              placeholder: "Nama map",
+              value: game.map_name || ""
+            })
+          ]),
+          el("div", { class: "field" }, [
+            el("label", { for: "detail-game-" + game.game_number + "-winner", text: "Pemenang" }),
+            winner
+          ])
+        ])
+      );
+    });
+  }
+
+  function renderDetailGameTabs() {
+    var root = $("detailGameTabs");
+    if (!root) return;
+    var bestOf = Number($("detailBestOf").value) || 1;
+    if (state.matchDetailGame > bestOf) state.matchDetailGame = 1;
+    root.innerHTML = "";
+    for (var i = 1; i <= bestOf; i++) {
+      var active = i === state.matchDetailGame;
+      var button = el("button", {
+        type: "button",
+        class: "tab" + (active ? " on" : ""),
+        "data-detail-game": String(i),
+        text: "Game " + i,
+        "aria-selected": active ? "true" : "false"
+      });
+      root.appendChild(button);
+    }
+  }
+
+  function captureDetailStats() {
+    var game = state.matchDetailGame;
+    var rows = document.querySelectorAll("#detailStats [data-player-id]");
+    if (!rows.length) return;
+    if (!state.matchDetailStats[game]) state.matchDetailStats[game] = {};
+    Array.prototype.forEach.call(rows, function (row) {
+      var playerId = row.getAttribute("data-player-id");
+      if (!playerId) return;
+      if (!state.matchDetailStats[game][playerId]) {
+        state.matchDetailStats[game][playerId] = {};
+      }
+      Array.prototype.forEach.call(row.querySelectorAll("[data-stat]"), function (input) {
+        state.matchDetailStats[game][playerId][input.getAttribute("data-stat")] =
+          input.value === "" ? 0 : Number(input.value);
+      });
+    });
+  }
+
+  function detailStatInput(playerId, stat, label, value) {
+    return el("input", {
+      type: "number",
+      min: "0",
+      step: "1",
+      class: "detail-stat-input",
+      "data-stat": stat,
+      "aria-label": label,
+      value: String(value == null ? 0 : value)
+    });
+  }
+
+  function renderDetailStatsTeam(team, game) {
+    if (!team) {
+      return el("div", { class: "detail-stat-team" }, [
+        el("h4", { text: "Pilih tim terlebih dahulu" })
+      ]);
+    }
+
+    var players = detailTeamPlayers(team);
+    var draft = (state.matchDetailStats[game] || {});
+    var tbody = el("tbody");
+
+    players.forEach(function (player) {
+      var stats = draft[player.id] || {};
+      var nameCell = el("td", null, [
+        el("b", { text: (player.nickname || "-") }),
+        el("small", { text: " · " + (player.role || "-") })
+      ]);
+      if (player.is_commander) {
+        nameCell.appendChild(el("span", { class: "commander-mark", text: "K" }));
+      }
+
+      tbody.appendChild(
+        el("tr", { "data-player-id": String(player.id) }, [
+          nameCell,
+          el("td", null, [detailStatInput(player.id, "points", "Poin " + player.nickname, stats.points)]),
+          el("td", null, [detailStatInput(player.id, "kills", "Kill " + player.nickname, stats.kills)]),
+          el("td", null, [detailStatInput(player.id, "deaths", "Death " + player.nickname, stats.deaths)]),
+          el("td", null, [detailStatInput(player.id, "assists", "Assist " + player.nickname, stats.assists)]),
+          el("td", null, [detailStatInput(player.id, "revives", "Revive " + player.nickname, stats.revives)])
+        ])
+      );
+    });
+
+    return el("div", { class: "detail-stat-team" }, [
+      el("h4", { text: (team.name || "Tim") + " (" + (team.roster.main || []).length + "+" + (team.roster.substitute || []).length + ")" }),
+      el("div", { class: "detail-stat-scroll" }, [
+        el("table", { class: "detail-stat-table" }, [
+          el("thead", null, [
+            el("tr", null, [
+              el("th", { text: "Pemain" }),
+              el("th", { text: "Poin" }),
+              el("th", { text: "Kill" }),
+              el("th", { text: "Death" }),
+              el("th", { text: "Assist" }),
+              el("th", { text: "Revive" })
+            ])
+          ]),
+          tbody
+        ])
+      ])
+    ]);
+  }
+
+  function renderDetailStats() {
+    var root = $("detailStats");
+    if (!root) return;
+    var team1 = detailTeamById($("detailTeam1").value);
+    var team2 = detailTeamById($("detailTeam2").value);
+    var game = state.matchDetailGame;
+    root.innerHTML = "";
+    root.appendChild(renderDetailStatsTeam(team1, game));
+    root.appendChild(renderDetailStatsTeam(team2, game));
+  }
+
+  function renderDetailMotm() {
+    var select = $("detailMotmPlayer");
+    if (!select) return;
+    var team1 = detailTeamById($("detailTeam1").value);
+    var team2 = detailTeamById($("detailTeam2").value);
+    var current = state.matchDetail && state.matchDetail.match && state.matchDetail.match.motm
+      ? String(state.matchDetail.match.motm.player_id || "")
+      : "";
+
+    select.innerHTML = "";
+    select.appendChild(el("option", { value: "", text: "Belum ada Man of the Match" }));
+    [team1, team2].forEach(function (team) {
+      if (!team) return;
+      detailTeamPlayers(team).forEach(function (player) {
+        select.appendChild(
+          el("option", {
+            value: String(player.id),
+            text: detailPlayerLabel(team, player)
+          })
+        );
+      });
+    });
+    select.value = current;
+  }
+
+  function applyDetailTeamFields() {
+    var match = state.matchDetail && state.matchDetail.match ? state.matchDetail.match : {};
+    var sourced = Boolean(match.source1_match_id || match.source2_match_id);
+    $("detailTeam1").disabled = sourced;
+    $("detailTeam2").disabled = sourced;
+    $("detailTeam1").title = sourced
+      ? "Tim babak lanjutan diatur otomatis dari pemenang pertandingan sebelumnya."
+      : "";
+    $("detailTeam2").title = $("detailTeam1").title;
+  }
+
+  function renderDetailForm() {
+    var detail = state.matchDetail;
+    var match = detail && detail.match ? detail.match : null;
+    if (!match) return;
+
+    var title = $("matchDetailTitle");
+    var meta = $("matchDetailMeta");
+    if (title) {
+      title.textContent = (match.team1_label || "TBA") + " vs " + (match.team2_label || "TBA");
+    }
+    if (meta) {
+      meta.textContent = (match.group_code ? "Grup " + match.group_code + " · " : "") +
+        "Pertandingan " + (match.sort_order || "-") +
+        (match.scheduled_at ? " · " + toWibInput(match.scheduled_at) + " WIB" : "");
+    }
+
+    var team1 = $("detailTeam1");
+    var team2 = $("detailTeam2");
+    team1.innerHTML = '<option value="">Pilih tim</option>';
+    team2.innerHTML = '<option value="">Pilih tim</option>';
+    (state.teams || []).forEach(function (team) {
+      team1.appendChild(el("option", { value: String(team.id), text: team.name || "" }));
+      team2.appendChild(el("option", { value: String(team.id), text: team.name || "" }));
+    });
+    team1.value = match.team1 ? String(match.team1.id) : "";
+    team2.value = match.team2 ? String(match.team2.id) : "";
+
+    $("detailStage").value = match.stage || "group";
+    $("detailGroup").value = match.group_code || "A";
+    $("detailGroupField").hidden = (match.stage || "group") !== "group";
+    $("detailBestOf").value = String(match.best_of || 1);
+    $("detailScheduled").value = toWibInput(match.scheduled_at);
+    $("detailStatus").value = match.status || "not_started";
+    $("detailYoutube").value = match.youtube_url || "";
+    $("detailTiktok").value = match.tiktok_url || "";
+
+    state.matchDetailGame = 1;
+    state.matchDetailGames = (match.games || []).map(function (game) {
+      return {
+        game_number: Number(game.game_number),
+        map_name: game.map_name || "",
+        winner_team_id: game.winner_team_id ? Number(game.winner_team_id) : null
+      };
+    });
+    state.matchDetailStats = {};
+    (detail.stats || []).forEach(function (row) {
+      var game = Number(row.game_number);
+      if (!state.matchDetailStats[game]) state.matchDetailStats[game] = {};
+      state.matchDetailStats[game][row.player_id] = {
+        points: row.points,
+        kills: row.kills,
+        deaths: row.deaths,
+        assists: row.assists,
+        revives: row.revives
+      };
+    });
+
+    applyDetailTeamFields();
+    renderDetailGameRows();
+    renderDetailGameTabs();
+    renderDetailStats();
+    renderDetailMotm();
+
+    var reason = match.motm && match.motm.reason ? match.motm.reason : "";
+    var fixedReasons = ["Most Kill", "Clutch Player", "Expert Rescue", "The Overlord"];
+    $("detailMotmReason").value = fixedReasons.indexOf(reason) !== -1
+      ? reason
+      : (reason ? "__custom" : "");
+    $("detailMotmCustom").value = fixedReasons.indexOf(reason) === -1 ? reason : "";
+    $("detailMotmCustomField").hidden = $("detailMotmReason").value !== "__custom";
+  }
+
+  async function loadMatchDetail(matchId) {
+    var data = await request(
+      "/api/admin/event/matches/" + encodeURIComponent(matchId) + "/details"
+    );
+    state.matchDetail = data;
+    renderDetailForm();
+    $("matchDetailStatus").textContent = "DETAIL";
+  }
+
+  async function openMatchDetail(match) {
+    var section = $("matchDetailSection");
+    var editor = $("matchDetailEditor");
+    var empty = $("matchDetailEmpty");
+    if (!section || !editor) return;
+
+    section.hidden = false;
+    if (empty) empty.hidden = true;
+    editor.hidden = false;
+    setMessage($("matchDetailMessage"), "", "");
+    $("matchDetailTitle").textContent = "Memuat detail pertandingan...";
+    $("matchDetailMeta").textContent = "";
+    $("matchDetailStatus").textContent = "MEMUAT";
+    $("detailGames").innerHTML = "";
+    $("detailStats").innerHTML = '<p class="hint">Memuat data pertandingan...</p>';
+
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    try {
+      await loadMatchDetail(match.id);
+    } catch (error) {
+      $("matchDetailStatus").textContent = "GAGAL";
+      setMessage($("matchDetailMessage"), error.message, "error");
+    }
+  }
+
+  function closeMatchDetail() {
+    var section = $("matchDetailSection");
+    if (section) section.hidden = true;
+    state.matchDetail = null;
+    state.matchDetailStats = {};
+    state.matchDetailGames = [];
+  }
+
+  function detailGamesPayload() {
+    var bestOf = Number($("detailBestOf").value) || 1;
+    var games = captureDetailGames();
+    var used = [];
+    var seenBlank = false;
+
+    for (var i = 1; i <= bestOf; i++) {
+      var game = games.filter(function (item) {
+        return Number(item.game_number) === i;
+      })[0];
+      var hasContent = game && (game.winner_team_id || game.map_name);
+      if (hasContent && seenBlank) {
+        throw new Error("Game harus diisi berurutan mulai dari Game 1.");
+      }
+      if (!hasContent) seenBlank = true;
+      if (hasContent) used.push(game);
+    }
+    return used;
+  }
+
+  async function saveMatchDetail(confirmReset) {
+    if (!state.matchDetail || !state.matchDetail.match) return;
+    var message = $("matchDetailMessage");
+    var button = $("saveMatchDetailBtn");
+    button.disabled = true;
+
+    try {
+      captureDetailStats();
+      var team1Id = $("detailTeam1").value;
+      var team2Id = $("detailTeam2").value;
+      if (team1Id && team2Id && String(team1Id) === String(team2Id)) {
+        throw new Error("Tim 1 dan tim 2 tidak boleh sama.");
+      }
+
+      var games = detailGamesPayload();
+      var bestOf = Number($("detailBestOf").value) || 1;
+      var scheduled = $("detailScheduled").value;
+      var reason = $("detailMotmReason").value;
+      if (reason === "__custom") reason = $("detailMotmCustom").value.trim();
+
+      var body = {
+        team1_id: team1Id ? Number(team1Id) : null,
+        team2_id: team2Id ? Number(team2Id) : null,
+        stage: $("detailStage").value,
+        best_of: bestOf,
+        scheduled_at: scheduled ? toWibString(scheduled) : null,
+        status: $("detailStatus").value,
+        youtube_url: $("detailYoutube").value.trim(),
+        tiktok_url: $("detailTiktok").value.trim(),
+        motm_player_id: $("detailMotmPlayer").value
+          ? Number($("detailMotmPlayer").value)
+          : null,
+        motm_reason: reason || null
+      };
+      if (body.stage === "group") body.group_code = $("detailGroup").value;
+
+      body.games = games.map(function (game) {
+        return {
+          game_number: game.game_number,
+          map_name: game.map_name,
+          winner_team_id: game.winner_team_id || null
+        };
+      });
+      body.stats = [];
+
+      if (games.length) {
+        var team1 = detailTeamById(team1Id);
+        var team2 = detailTeamById(team2Id);
+        var statRows = [];
+        games.forEach(function (game) {
+          var draft = state.matchDetailStats[game.game_number] || {};
+          [team1, team2].forEach(function (team) {
+            detailTeamPlayers(team).forEach(function (player) {
+              var stats = draft[player.id] || {};
+              statRows.push({
+                game_number: game.game_number,
+                player_id: Number(player.id),
+                points: Number(stats.points || 0),
+                kills: Number(stats.kills || 0),
+                deaths: Number(stats.deaths || 0),
+                assists: Number(stats.assists || 0),
+                revives: Number(stats.revives || 0)
+              });
+            });
+          });
+        });
+        body.stats = statRows;
+      }
+
+      if (confirmReset) body.confirm_reset = true;
+
+      var matchId = state.matchDetail.match.id;
+      await request(
+        "/api/admin/event/matches/" + encodeURIComponent(matchId) + "/details",
+        jsonRequest("PUT", body)
+      );
+      await loadEventData();
+      await loadMatchDetail(matchId);
+      setMessage(
+        message,
+        "Detail pertandingan " + matchId + " berhasil disimpan.",
+        "success"
+      );
+    } catch (error) {
+      if (
+        error.status === 409 &&
+        error.data &&
+        error.data.confirm_required &&
+        !confirmReset
+      ) {
+        var warning =
+          error.data.message ||
+          "Perubahan ini akan mengubah daftar tim yang lolos dan menghapus hasil pertandingan terkait. Lanjutkan?";
+        if (confirm(warning)) {
+          button.disabled = false;
+          await saveMatchDetail(true);
+          return;
+        }
+        setMessage(message, "Penyimpanan dibatalkan.", "error");
+        return;
+      }
+      setMessage(message, error.message, "error");
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -1248,6 +1780,47 @@
       location.href = "/login.html";
     }
   });
+
+  /* ---------- Pengiket detail pertandingan ---------- */
+
+  function refreshDetailStructure() {
+    captureDetailStats();
+    captureDetailGames();
+    renderDetailGameRows();
+    renderDetailGameTabs();
+    renderDetailStats();
+    renderDetailMotm();
+  }
+
+  if ($("detailBestOf")) {
+    $("detailBestOf").addEventListener("change", refreshDetailStructure);
+    $("detailTeam1").addEventListener("change", refreshDetailStructure);
+    $("detailTeam2").addEventListener("change", refreshDetailStructure);
+
+    $("detailStage").addEventListener("change", function () {
+      $("detailGroupField").hidden = this.value !== "group";
+    });
+
+    $("detailGameTabs").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-detail-game]");
+      if (!button) return;
+      captureDetailStats();
+      state.matchDetailGame = Number(button.getAttribute("data-detail-game"));
+      renderDetailGameTabs();
+      renderDetailStats();
+    });
+
+    $("detailMotmReason").addEventListener("change", function () {
+      $("detailMotmCustomField").hidden = this.value !== "__custom";
+      if (this.value === "__custom") $("detailMotmCustom").focus();
+    });
+
+    $("saveMatchDetailBtn").addEventListener("click", function () {
+      saveMatchDetail(false);
+    });
+
+    $("closeMatchDetailBtn").addEventListener("click", closeMatchDetail);
+  }
 
   async function initializePage() {
     var authenticated = await checkLogin();

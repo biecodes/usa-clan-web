@@ -278,6 +278,32 @@ function parseScoreOrNull(value) {
   return number;
 }
 
+function parseIdOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0) return false;
+  return number;
+}
+
+function parseBestOf(value, fallback) {
+  if (value === null || value === undefined || value === "") return fallback;
+  const number = Number(value);
+  if (!Number.isInteger(number) || ![1, 3, 5].includes(number)) return false;
+  return number;
+}
+
+function parseStatNumber(value) {
+  if (value === null || value === undefined || value === "") return 0;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 0 || number > 999999) return false;
+  return number;
+}
+
+function seriesStatus(bestOf, score1, score2) {
+  const target = Math.ceil(bestOf / 2);
+  return score1 >= target || score2 >= target ? "finished" : "ongoing";
+}
+
 function applyScore(stats, other, score, otherScore, config) {
   if (!stats || !other || score === null || otherScore === null) return;
 
@@ -590,11 +616,22 @@ async function resetKnockout(env, options = {}) {
       SET team1_score = NULL,
           team2_score = NULL,
           winner_team_id = NULL,
+          motm_team_id = NULL,
+          motm_player_id = NULL,
+          motm_reason = NULL,
           status = 'not_started',
           team1_id = CASE WHEN stage IN (${stages}) THEN NULL ELSE team1_id END,
           team2_id = CASE WHEN stage IN (${stages}) THEN NULL ELSE team2_id END,
           updated_at = CURRENT_TIMESTAMP
       WHERE stage <> 'group'
+    `),
+    env.DB.prepare(`
+      DELETE FROM event_match_games
+      WHERE match_id IN (SELECT id FROM event_matches WHERE stage <> 'group')
+    `),
+    env.DB.prepare(`
+      DELETE FROM event_match_player_stats
+      WHERE match_id IN (SELECT id FROM event_matches WHERE stage <> 'group')
     `)
   ];
 
@@ -615,7 +652,7 @@ async function loadEventTeams(env) {
   `).all();
 
   const playersResult = await env.DB.prepare(`
-    SELECT team_id, player_type, slot, nickname, role
+    SELECT id, team_id, player_type, slot, nickname, role, is_commander
     FROM event_team_players
     ORDER BY team_id ASC, player_type ASC, slot ASC
   `).all();
@@ -637,22 +674,39 @@ async function loadEventTeams(env) {
     teamMap[team.id] = team;
   });
 
+  const playerMap = {};
   playersResult.results.forEach(player => {
     const team = teamMap[player.team_id];
     if (!team) return;
-    team.roster[player.player_type === "main" ? "main" : "substitute"].push({
+    const item = {
+      id: player.id,
+      team_id: player.team_id,
+      player_type: player.player_type,
       slot: player.slot,
       nickname: player.nickname,
-      role: player.role
+      role: player.role,
+      is_commander: player.is_commander === 1
+    };
+    playerMap[player.id] = item;
+    team.roster[player.player_type === "main" ? "main" : "substitute"].push({
+      id: item.id,
+      slot: item.slot,
+      nickname: item.nickname,
+      role: item.role,
+      is_commander: item.is_commander
     });
   });
 
-  return { teams, teamMap };
+  return { teams, teamMap, playerMap };
 }
 
-function eventMatchObject(match, teamMap) {
+function eventMatchObject(match, teamMap, playerMap, games) {
   const team1 = match.team1_id ? teamMap[match.team1_id] || null : null;
   const team2 = match.team2_id ? teamMap[match.team2_id] || null : null;
+  const motmPlayer = match.motm_player_id
+    ? (playerMap && playerMap[match.motm_player_id]) || null
+    : null;
+  const motmTeam = motmPlayer ? teamMap[motmPlayer.team_id] || null : null;
 
   return {
     id: match.id,
@@ -666,6 +720,7 @@ function eventMatchObject(match, teamMap) {
     team2_label: team2 ? team2.name : match.team2_slot || "TBD",
     scheduled_at: match.scheduled_at || null,
     status: match.status,
+    best_of: match.best_of || 1,
     team1_score:
       match.team1_score === null || match.team1_score === undefined
         ? null
@@ -676,7 +731,106 @@ function eventMatchObject(match, teamMap) {
         : match.team2_score,
     winner_id: match.winner_team_id || null,
     source1_match_id: match.source1_match_id || null,
-    source2_match_id: match.source2_match_id || null
+    source2_match_id: match.source2_match_id || null,
+    youtube_url: match.youtube_url || null,
+    tiktok_url: match.tiktok_url || null,
+    games: (games || []).map(game => ({
+      game_number: game.game_number,
+      map_name: game.map_name || "",
+      winner_team_id: game.winner_team_id || null,
+      winner: game.winner_team_id
+        ? teamMini(teamMap[game.winner_team_id] || null)
+        : null
+    })),
+    motm: motmPlayer
+      ? {
+          player_id: motmPlayer.id,
+          nickname: motmPlayer.nickname,
+          role: motmPlayer.role,
+          is_commander: Boolean(motmPlayer.is_commander),
+          team_id: motmPlayer.team_id,
+          team: motmTeam ? teamMini(motmTeam) : null,
+          reason: match.motm_reason || ""
+        }
+      : null
+  };
+}
+
+async function loadEventMatchGames(env) {
+  const result = await env.DB.prepare(`
+    SELECT match_id, game_number, map_name, winner_team_id
+    FROM event_match_games
+    ORDER BY match_id ASC, game_number ASC
+  `).all();
+
+  const byMatch = {};
+  result.results.forEach(game => {
+    if (!byMatch[game.match_id]) byMatch[game.match_id] = [];
+    byMatch[game.match_id].push(game);
+  });
+  return byMatch;
+}
+
+async function loadEventMatchDetail(env, matchId) {
+  const match = await env.DB.prepare(
+    "SELECT * FROM event_matches WHERE id = ?"
+  ).bind(matchId).first();
+
+  if (!match) return null;
+
+  const { teamMap, playerMap } = await loadEventTeams(env);
+  const gamesResult = await env.DB.prepare(`
+    SELECT game_number, map_name, winner_team_id
+    FROM event_match_games
+    WHERE match_id = ?
+    ORDER BY game_number ASC
+  `).bind(matchId).all();
+
+  const statsResult = await env.DB.prepare(`
+    SELECT
+      s.game_number,
+      s.team_id,
+      s.player_id,
+      s.points,
+      s.kills,
+      s.deaths,
+      s.assists,
+      s.revives,
+      p.nickname,
+      p.role,
+      p.player_type,
+      p.slot,
+      p.is_commander,
+      t.name AS team_name
+    FROM event_match_player_stats s
+    JOIN event_team_players p ON p.id = s.player_id
+    JOIN event_teams t ON t.id = s.team_id
+    WHERE s.match_id = ?
+    ORDER BY
+      s.game_number ASC,
+      s.team_id ASC,
+      CASE p.player_type WHEN 'main' THEN 1 ELSE 2 END ASC,
+      p.slot ASC
+  `).bind(matchId).all();
+
+  return {
+    match: eventMatchObject(match, teamMap, playerMap, gamesResult.results),
+    stats: statsResult.results.map(row => ({
+      game_number: row.game_number,
+      team_id: row.team_id,
+      team_name: row.team_name,
+      player_id: row.player_id,
+      nickname: row.nickname,
+      role: row.role,
+      player_type: row.player_type,
+      slot: row.slot,
+      is_commander: row.is_commander === 1,
+      points: row.points,
+      kills: row.kills,
+      deaths: row.deaths,
+      assists: row.assists,
+      revives: row.revives
+    }))
   };
 }
 
@@ -690,7 +844,7 @@ async function loadEventSnapshot(env, publicOnly = false) {
   }
 
   const config = parseFormatConfig(settingsResult.format_config);
-  const { teams, teamMap } = await loadEventTeams(env);
+  const { teams, teamMap, playerMap } = await loadEventTeams(env);
 
   const slotsResult = await env.DB.prepare(`
     SELECT team_id, group_code, slot, manual_rank
@@ -730,8 +884,9 @@ async function loadEventSnapshot(env, publicOnly = false) {
       sort_order ASC
   `).all();
 
+  const gamesByMatch = await loadEventMatchGames(env);
   const matches = matchesResult.results.map(match =>
-    eventMatchObject(match, teamMap)
+    eventMatchObject(match, teamMap, playerMap, gamesByMatch[match.id])
   );
 
   const standings = await currentStandings(env, config);
@@ -830,12 +985,15 @@ function validateRoster(players) {
   const seen = new Set();
   const clean = [];
   const counts = { main: 0, substitute: 0 };
+  let commanderCount = 0;
 
   for (const item of players) {
     const type = item && item.type;
     const slot = Number(item && item.slot);
     const nickname = cleanText(item && item.nickname, 40);
     const role = cleanText(item && item.role, 40);
+    const isCommander =
+      item && (item.is_commander === true || Number(item.is_commander) === 1);
 
     if (type !== "main" && type !== "substitute") {
       return { error: "Jenis pemain tidak valid." };
@@ -850,12 +1008,25 @@ function validateRoster(players) {
     if (!nickname || !role) {
       return { error: "Nickname dan role wajib diisi." };
     }
+    if (isCommander && type !== "main") {
+      return { error: "Komandan harus pemain utama." };
+    }
+    if (isCommander) commanderCount += 1;
+    if (commanderCount > 1) {
+      return { error: "Hanya satu pemain yang boleh menjadi komandan." };
+    }
 
     const key = `${type}:${slot}`;
     if (seen.has(key)) return { error: `Slot ${key} duplikat.` };
     seen.add(key);
     counts[type] += 1;
-    clean.push({ type, slot, nickname, role });
+    clean.push({
+      type,
+      slot,
+      nickname,
+      role,
+      is_commander: isCommander ? 1 : 0
+    });
   }
 
   if (counts.main !== 20 || counts.substitute !== 5) {
@@ -3672,26 +3843,64 @@ if (
             }, 400);
           }
 
-          const statements = [
-            env.DB.prepare(
-              "DELETE FROM event_team_players WHERE team_id = ?"
-            ).bind(teamId)
-          ];
+          const existingResult = await env.DB.prepare(`
+            SELECT id, player_type, slot
+            FROM event_team_players
+            WHERE team_id = ?
+          `).bind(teamId).all();
+
+          const existingMap = {};
+          existingResult.results.forEach(player => {
+            existingMap[`${player.player_type}:${player.slot}`] = player.id;
+          });
+
+          const keepIds = new Set();
+          const statements = [];
 
           checked.clean.forEach(player => {
-            statements.push(
-              env.DB.prepare(`
-                INSERT INTO event_team_players
-                  (team_id, player_type, slot, nickname, role)
-                VALUES (?, ?, ?, ?, ?)
-              `).bind(
-                teamId,
-                player.type,
-                player.slot,
-                player.nickname,
-                player.role
-              )
-            );
+            const key = `${player.type}:${player.slot}`;
+            const existingId = existingMap[key] || null;
+
+            if (existingId) {
+              keepIds.add(existingId);
+              statements.push(
+                env.DB.prepare(`
+                  UPDATE event_team_players
+                  SET nickname = ?, role = ?, is_commander = ?
+                  WHERE id = ?
+                `).bind(
+                  player.nickname,
+                  player.role,
+                  player.is_commander,
+                  existingId
+                )
+              );
+            } else {
+              statements.push(
+                env.DB.prepare(`
+                  INSERT INTO event_team_players
+                    (team_id, player_type, slot, nickname, role, is_commander)
+                  VALUES (?, ?, ?, ?, ?, ?)
+                `).bind(
+                  teamId,
+                  player.type,
+                  player.slot,
+                  player.nickname,
+                  player.role,
+                  player.is_commander
+                )
+              );
+            }
+          });
+
+          existingResult.results.forEach(player => {
+            if (!keepIds.has(player.id)) {
+              statements.push(
+                env.DB.prepare(
+                  "DELETE FROM event_team_players WHERE id = ?"
+                ).bind(player.id)
+              );
+            }
           });
 
           await env.DB.batch(statements);
@@ -3921,6 +4130,755 @@ if (
           return json({
             success: false,
             message: "Gagal membuka kunci grup"
+          }, 500);
+        }
+      }
+
+      const eventMatchDetails = url.pathname.match(
+        /^\/api\/admin\/event\/matches\/([0-9]+)\/details$/
+      );
+
+      if (eventMatchDetails && request.method === "GET") {
+        try {
+          const detail = await loadEventMatchDetail(
+            env,
+            Number(eventMatchDetails[1])
+          );
+          if (!detail) {
+            return json({
+              success: false,
+              message: "Pertandingan tidak ditemukan"
+            }, 404);
+          }
+          return json({ success: true, ...detail });
+        } catch (error) {
+          console.error("EVENT MATCH DETAIL ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal memuat detail pertandingan"
+          }, 500);
+        }
+      }
+
+      if (eventMatchDetails && request.method === "PUT") {
+        try {
+          const matchId = Number(eventMatchDetails[1]);
+          const data = await request.json();
+          const match = await env.DB.prepare(
+            "SELECT * FROM event_matches WHERE id = ?"
+          ).bind(matchId).first();
+
+          if (!match) {
+            return json({
+              success: false,
+              message: "Pertandingan tidak ditemukan"
+            }, 404);
+          }
+
+          const settings = await env.DB.prepare(
+            "SELECT format_config FROM event_settings WHERE id = 1"
+          ).first();
+          const config = parseFormatConfig(settings?.format_config);
+          const { teamMap, playerMap } = await loadEventTeams(env);
+          const has = key => Object.prototype.hasOwnProperty.call(data, key);
+
+          let team1Id = match.team1_id || null;
+          let team2Id = match.team2_id || null;
+
+          if (has("team1_id")) {
+            const parsed = parseIdOrNull(data.team1_id);
+            if (parsed === false) {
+              return json({
+                success: false,
+                message: "Tim 1 tidak valid"
+              }, 400);
+            }
+            team1Id = parsed;
+          }
+          if (has("team2_id")) {
+            const parsed = parseIdOrNull(data.team2_id);
+            if (parsed === false) {
+              return json({
+                success: false,
+                message: "Tim 2 tidak valid"
+              }, 400);
+            }
+            team2Id = parsed;
+          }
+
+          if ((team1Id && !teamMap[team1Id]) || (team2Id && !teamMap[team2Id])) {
+            return json({
+              success: false,
+              message: "Tim yang dipilih tidak ditemukan"
+            }, 400);
+          }
+          if (team1Id && team2Id && team1Id === team2Id) {
+            return json({
+              success: false,
+              message: "Tim 1 dan tim 2 tidak boleh sama"
+            }, 400);
+          }
+
+          const sourced = Boolean(
+            match.source1_match_id || match.source2_match_id
+          );
+          if (
+            sourced &&
+            ((has("team1_id") && team1Id !== (match.team1_id || null)) ||
+              (has("team2_id") && team2Id !== (match.team2_id || null)))
+          ) {
+            return json({
+              success: false,
+              message:
+                "Tim pada babak lanjutan diatur otomatis dari pemenang pertandingan sebelumnya"
+            }, 400);
+          }
+
+          let stage = match.stage;
+          let groupCode = match.group_code || null;
+
+          if (has("stage")) {
+            if (
+              !["group", "round_of_16", "quarterfinal", "semifinal", "final"]
+                .includes(data.stage)
+            ) {
+              return json({
+                success: false,
+                message: "Babak pertandingan tidak valid"
+              }, 400);
+            }
+            stage = data.stage;
+            if (stage === "group") {
+              groupCode = String(
+                data.group_code || match.group_code || ""
+              ).toUpperCase();
+            } else {
+              groupCode = null;
+            }
+          } else if (has("group_code") && stage === "group") {
+            groupCode = String(data.group_code || "").toUpperCase();
+          }
+
+          if (stage === "group" && !config.groups.includes(groupCode)) {
+            return json({
+              success: false,
+              message: "Grup pertandingan tidak valid"
+            }, 400);
+          }
+
+          let sortOrder = match.sort_order;
+          let groupKey = match.group_key || "";
+          const targetGroupKey = stage === "group" ? groupCode : "";
+          const stageMoved =
+            stage !== match.stage ||
+            (stage === "group" && groupCode !== match.group_code);
+
+          if (stageMoved) {
+            const dependent = await env.DB.prepare(`
+              SELECT id FROM event_matches
+              WHERE source1_match_id = ? OR source2_match_id = ?
+              LIMIT 1
+            `).bind(matchId, matchId).first();
+
+            if (dependent) {
+              return json({
+                success: false,
+                message:
+                  "Babak tidak bisa diubah karena pertandingan ini menjadi sumber babak lanjutan"
+              }, 409);
+            }
+
+            const nextRow = await env.DB.prepare(`
+              SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order
+              FROM event_matches
+              WHERE stage = ? AND group_key = ?
+            `).bind(stage, targetGroupKey).first();
+
+            sortOrder = Number(nextRow?.next_order) || 1;
+            groupKey = targetGroupKey;
+          }
+
+          let bestOf = match.best_of || 1;
+          if (has("best_of")) {
+            const parsed = parseBestOf(data.best_of, 1);
+            if (parsed === false) {
+              return json({
+                success: false,
+                message: "Format pertandingan harus BO1, BO3, atau BO5"
+              }, 400);
+            }
+            bestOf = parsed;
+          }
+
+          let scheduledAt = match.scheduled_at;
+          if (has("scheduled_at")) {
+            if (data.scheduled_at === null || data.scheduled_at === "") {
+              scheduledAt = null;
+            } else if (
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?\+07:00$/.test(
+                String(data.scheduled_at)
+              )
+            ) {
+              return json({
+                success: false,
+                message: "Waktu harus dalam format WIB (+07:00)"
+              }, 400);
+            } else {
+              scheduledAt = String(data.scheduled_at);
+            }
+          }
+
+          let youtubeUrl = match.youtube_url || null;
+          if (has("youtube_url")) {
+            const parsed = validHttpUrl(data.youtube_url);
+            if (parsed === null) {
+              return json({
+                success: false,
+                message: "Link YouTube tidak valid"
+              }, 400);
+            }
+            youtubeUrl = parsed || null;
+          }
+
+          let tiktokUrl = match.tiktok_url || null;
+          if (has("tiktok_url")) {
+            const parsed = validHttpUrl(data.tiktok_url);
+            if (parsed === null) {
+              return json({
+                success: false,
+                message: "Link TikTok tidak valid"
+              }, 400);
+            }
+            tiktokUrl = parsed || null;
+          }
+
+          let status = match.status;
+          if (has("status")) {
+            if (
+              !["not_started", "ongoing", "finished"].includes(data.status)
+            ) {
+              return json({
+                success: false,
+                message: "Status pertandingan tidak valid"
+              }, 400);
+            }
+            status = data.status;
+          }
+
+          let score1 = match.team1_score;
+          let score2 = match.team2_score;
+
+          if (has("team1_score")) {
+            score1 = parseScoreOrNull(data.team1_score);
+            if (score1 === false) {
+              return json({
+                success: false,
+                message: "Skor tim 1 tidak valid"
+              }, 400);
+            }
+          }
+          if (has("team2_score")) {
+            score2 = parseScoreOrNull(data.team2_score);
+            if (score2 === false) {
+              return json({
+                success: false,
+                message: "Skor tim 2 tidak valid"
+              }, 400);
+            }
+          }
+
+          let gamesPayload = null;
+          if (has("games")) {
+            if (!Array.isArray(data.games)) {
+              return json({
+                success: false,
+                message: "Data game tidak valid"
+              }, 400);
+            }
+            if (data.games.length > bestOf) {
+              return json({
+                success: false,
+                message: "Jumlah game melebihi format pertandingan"
+              }, 400);
+            }
+
+            const seenGames = new Set();
+            gamesPayload = [];
+
+            for (let index = 0; index < data.games.length; index += 1) {
+              const raw = data.games[index] || {};
+              const gameNumber = Number(
+                raw.game_number === undefined || raw.game_number === null
+                  ? index + 1
+                  : raw.game_number
+              );
+
+              if (
+                !Number.isInteger(gameNumber) ||
+                gameNumber < 1 ||
+                gameNumber > bestOf ||
+                seenGames.has(gameNumber)
+              ) {
+                return json({
+                  success: false,
+                  message: "Nomor game tidak valid"
+                }, 400);
+              }
+              seenGames.add(gameNumber);
+
+              const winnerId = parseIdOrNull(raw.winner_team_id);
+              if (winnerId === false) {
+                return json({
+                  success: false,
+                  message: "Pemenang game tidak valid"
+                }, 400);
+              }
+              if (winnerId && winnerId !== team1Id && winnerId !== team2Id) {
+                return json({
+                  success: false,
+                  message: "Pemenang game harus salah satu tim pada pertandingan"
+                }, 400);
+              }
+
+              gamesPayload.push({
+                game_number: gameNumber,
+                map_name: cleanText(raw.map_name, 80),
+                winner_team_id: winnerId
+              });
+            }
+
+            gamesPayload.sort((a, b) => a.game_number - b.game_number);
+            for (let index = 0; index < gamesPayload.length; index += 1) {
+              if (gamesPayload[index].game_number !== index + 1) {
+                return json({
+                  success: false,
+                  message: "Nomor game harus berurutan mulai dari 1"
+                }, 400);
+              }
+            }
+
+            if (gamesPayload.length && (!team1Id || !team2Id)) {
+              return json({
+                success: false,
+                message: "Tentukan kedua tim sebelum mengisi hasil game"
+              }, 400);
+            }
+          }
+
+          let statsPayload = null;
+          if (has("stats")) {
+            if (!Array.isArray(data.stats)) {
+              return json({
+                success: false,
+                message: "Data statistik pemain tidak valid"
+              }, 400);
+            }
+            if (!gamesPayload) {
+              return json({
+                success: false,
+                message: "Kirim data game bersama statistik pemain"
+              }, 400);
+            }
+
+            const gameNumbers = new Set(
+              gamesPayload.map(game => game.game_number)
+            );
+            const seenStats = new Set();
+            statsPayload = [];
+
+            data.stats.forEach(raw => {
+              const gameNumber = Number(raw && raw.game_number);
+              const playerId = parseIdOrNull(raw && raw.player_id);
+
+              if (!gameNumbers.has(gameNumber)) {
+                throw new Error("GAME_STATS_MISMATCH");
+              }
+              if (playerId === false || !playerMap[playerId]) {
+                throw new Error("PLAYER_STATS_MISMATCH");
+              }
+
+              const player = playerMap[playerId];
+              if (player.team_id !== team1Id && player.team_id !== team2Id) {
+                throw new Error("PLAYER_STATS_MISMATCH");
+              }
+
+              const key = `${gameNumber}:${playerId}`;
+              if (seenStats.has(key)) {
+                throw new Error("PLAYER_STATS_DUPLICATE");
+              }
+              seenStats.add(key);
+
+              const points = parseStatNumber(raw.points);
+              const kills = parseStatNumber(raw.kills);
+              const deaths = parseStatNumber(raw.deaths);
+              const assists = parseStatNumber(raw.assists);
+              const revives = parseStatNumber(raw.revives);
+
+              if (
+                points === false ||
+                kills === false ||
+                deaths === false ||
+                assists === false ||
+                revives === false
+              ) {
+                throw new Error("PLAYER_STATS_INVALID");
+              }
+
+              statsPayload.push({
+                game_number: gameNumber,
+                team_id: player.team_id,
+                player_id: playerId,
+                points,
+                kills,
+                deaths,
+                assists,
+                revives
+              });
+            });
+          }
+
+          let motmPlayerId = match.motm_player_id || null;
+          let motmTeamId = match.motm_team_id || null;
+          let motmReason = match.motm_reason || null;
+
+          if (has("motm_player_id")) {
+            const parsed = parseIdOrNull(data.motm_player_id);
+            if (parsed === false) {
+              return json({
+                success: false,
+                message: "Pemain Man of the Match tidak valid"
+              }, 400);
+            }
+            if (parsed) {
+              const player = playerMap[parsed];
+              if (!player) {
+                return json({
+                  success: false,
+                  message: "Pemain Man of the Match tidak ditemukan"
+                }, 400);
+              }
+              if (player.team_id !== team1Id && player.team_id !== team2Id) {
+                return json({
+                  success: false,
+                  message:
+                    "Pemain Man of the Match harus berasal dari kedua tim yang bertanding"
+                }, 400);
+              }
+              motmPlayerId = parsed;
+              motmTeamId = player.team_id;
+            } else {
+              motmPlayerId = null;
+              motmTeamId = null;
+            }
+          }
+
+          if (has("motm_reason")) {
+            motmReason = cleanText(data.motm_reason, 80) || null;
+          }
+
+          if (motmPlayerId && !motmReason) {
+            return json({
+              success: false,
+              message: "Pilih satu alasan Man of the Match"
+            }, 400);
+          }
+          if (!motmPlayerId) {
+            motmTeamId = null;
+            motmReason = null;
+          }
+
+          if (gamesPayload) {
+            if (!gamesPayload.length) {
+              score1 = null;
+              score2 = null;
+              status = "not_started";
+            } else {
+              score1 = gamesPayload.filter(
+                game => game.winner_team_id === team1Id
+              ).length;
+              score2 = gamesPayload.filter(
+                game => game.winner_team_id === team2Id
+              ).length;
+              status = seriesStatus(bestOf, score1, score2);
+
+              if (status === "finished" && stage !== "group" && score1 === score2) {
+                return json({
+                  success: false,
+                  message: "Pertandingan knockout tidak boleh imbang"
+                }, 400);
+              }
+            }
+          } else {
+            if ((score1 === null) !== (score2 === null)) {
+              return json({
+                success: false,
+                message: "Isi kedua skor atau kosongkan keduanya"
+              }, 400);
+            }
+            if (score1 !== null && score2 !== null) {
+              if (stage !== "group" && score1 === score2) {
+                return json({
+                  success: false,
+                  message: "Pertandingan knockout tidak boleh imbang"
+                }, 400);
+              }
+              status = "finished";
+            } else if (status === "finished") {
+              return json({
+                success: false,
+                message: "Status selesai memerlukan skor pertandingan"
+              }, 400);
+            }
+
+            if (bestOf !== (match.best_of || 1)) {
+              const gameCount = await env.DB.prepare(`
+                SELECT COUNT(*) AS total
+                FROM event_match_games
+                WHERE match_id = ?
+              `).bind(matchId).first();
+              if (Number(gameCount?.total || 0) > bestOf) {
+                return json({
+                  success: false,
+                  message:
+                    "Hapus game yang melebihi format baru sebelum menyimpan"
+                }, 400);
+              }
+            }
+          }
+
+          let winnerId = null;
+          if (
+            score1 !== null &&
+            score2 !== null &&
+            status === "finished" &&
+            score1 !== score2
+          ) {
+            winnerId = score1 > score2 ? team1Id || null : team2Id || null;
+          }
+
+          let qualifierChanged = false;
+          let beforeQualifiers = null;
+          let afterQualifiers = null;
+
+          const scoreChanged =
+            score1 !== match.team1_score || score2 !== match.team2_score;
+          const teamsChanged =
+            team1Id !== (match.team1_id || null) ||
+            team2Id !== (match.team2_id || null);
+
+          if (
+            match.stage === "group" &&
+            stage === "group" &&
+            (scoreChanged || teamsChanged)
+          ) {
+            const collected = await collectGroupStats(env, config);
+            const before = rankStandings(
+              collected.slots,
+              collected.stats,
+              config
+            );
+            beforeQualifiers = qualifierMapFromStandings(before, config);
+
+            const simulated = cloneStats(collected.stats);
+            if (match.team1_id && match.team2_id) {
+              reverseScore(
+                simulated[match.team1_id],
+                simulated[match.team2_id],
+                match.team1_score,
+                match.team2_score,
+                config
+              );
+            }
+            if (
+              team1Id &&
+              team2Id &&
+              score1 !== null &&
+              score2 !== null
+            ) {
+              applyScore(
+                simulated[team1Id],
+                simulated[team2Id],
+                score1,
+                score2,
+                config
+              );
+            }
+
+            const after = rankStandings(collected.slots, simulated, config);
+            afterQualifiers = qualifierMapFromStandings(after, config);
+            qualifierChanged =
+              qualifierSignature(beforeQualifiers) !==
+              qualifierSignature(afterQualifiers);
+
+            if (qualifierChanged && data.confirm_reset !== true) {
+              const affected = await env.DB.prepare(`
+                SELECT id, stage, group_key, sort_order
+                FROM event_matches
+                WHERE stage <> 'group'
+                ORDER BY
+                  CASE stage
+                    WHEN 'round_of_16' THEN 1
+                    WHEN 'quarterfinal' THEN 2
+                    WHEN 'semifinal' THEN 3
+                    ELSE 4
+                  END ASC,
+                  sort_order ASC
+              `).all();
+
+              return json({
+                success: false,
+                message:
+                  "Koreksi hasil ini mengubah tim yang lolos. Konfirmasi untuk mereset seluruh pertandingan lanjutan.",
+                confirm_required: true,
+                qualifiers_before: beforeQualifiers,
+                qualifiers_after: afterQualifiers,
+                affected_matches: affected.results
+              }, 409);
+            }
+          }
+
+          const statements = [
+            env.DB.prepare(`
+              UPDATE event_matches
+              SET stage = ?, group_key = ?, group_code = ?, sort_order = ?,
+                  scheduled_at = ?, status = ?, team1_score = ?, team2_score = ?,
+                  winner_team_id = ?, team1_id = ?, team2_id = ?, best_of = ?,
+                  youtube_url = ?, tiktok_url = ?, motm_team_id = ?,
+                  motm_player_id = ?, motm_reason = ?, updated_at = CURRENT_TIMESTAMP
+              WHERE id = ?
+            `).bind(
+              stage,
+              groupKey,
+              groupCode,
+              sortOrder,
+              scheduledAt,
+              status,
+              score1,
+              score2,
+              winnerId,
+              team1Id,
+              team2Id,
+              bestOf,
+              youtubeUrl,
+              tiktokUrl,
+              motmTeamId,
+              motmPlayerId,
+              motmReason,
+              matchId
+            )
+          ];
+
+          if (gamesPayload) {
+            statements.push(
+              env.DB.prepare(
+                "DELETE FROM event_match_games WHERE match_id = ?"
+              ).bind(matchId),
+              env.DB.prepare(
+                "DELETE FROM event_match_player_stats WHERE match_id = ?"
+              ).bind(matchId)
+            );
+
+            gamesPayload.forEach(game => {
+              statements.push(
+                env.DB.prepare(`
+                  INSERT INTO event_match_games
+                    (match_id, game_number, map_name, winner_team_id)
+                  VALUES (?, ?, ?, ?)
+                `).bind(
+                  matchId,
+                  game.game_number,
+                  game.map_name,
+                  game.winner_team_id
+                )
+              );
+            });
+
+            (statsPayload || []).forEach(stat => {
+              statements.push(
+                env.DB.prepare(`
+                  INSERT INTO event_match_player_stats
+                    (match_id, game_number, team_id, player_id,
+                     points, kills, deaths, assists, revives)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `).bind(
+                  matchId,
+                  stat.game_number,
+                  stat.team_id,
+                  stat.player_id,
+                  stat.points,
+                  stat.kills,
+                  stat.deaths,
+                  stat.assists,
+                  stat.revives
+                )
+              );
+            });
+          }
+
+          if (stage !== "group") {
+            statements.push(
+              env.DB.prepare(`
+                UPDATE event_matches
+                SET team1_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE source1_match_id = ?
+              `).bind(winnerId, matchId),
+              env.DB.prepare(`
+                UPDATE event_matches
+                SET team2_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE source2_match_id = ?
+              `).bind(winnerId, matchId)
+            );
+          }
+
+          await env.DB.batch(statements);
+
+          if (qualifierChanged) {
+            await resetKnockout(env, {
+              includeR16Teams: false,
+              clearRanks: true
+            });
+          }
+
+          await refreshR16Teams(env, config);
+
+          return json({
+            success: true,
+            message: qualifierChanged
+              ? "Hasil disimpan dan pertandingan lanjutan direset"
+              : "Detail pertandingan berhasil disimpan",
+            qualifier_changed: qualifierChanged,
+            event: await loadEventSnapshot(env)
+          });
+        } catch (error) {
+          if (error?.message === "GAME_STATS_MISMATCH") {
+            return json({
+              success: false,
+              message: "Statistik harus sesuai dengan nomor game yang diisi"
+            }, 400);
+          }
+          if (error?.message === "PLAYER_STATS_MISMATCH") {
+            return json({
+              success: false,
+              message: "Pemain statistik harus berasal dari kedua tim yang bertanding"
+            }, 400);
+          }
+          if (error?.message === "PLAYER_STATS_DUPLICATE") {
+            return json({
+              success: false,
+              message: "Statistik pemain duplikat pada game yang sama"
+            }, 400);
+          }
+          if (error?.message === "PLAYER_STATS_INVALID") {
+            return json({
+              success: false,
+              message: "Statistik pemain tidak valid"
+            }, 400);
+          }
+
+          console.error("EVENT MATCH DETAIL UPDATE ERROR:", error?.stack || error?.message || error);
+          return json({
+            success: false,
+            message: "Gagal menyimpan detail pertandingan"
           }, 500);
         }
       }
@@ -4342,6 +5300,45 @@ if (
     return json({
       success: false,
       message: "Gagal memuat event"
+    }, 500);
+  }
+}
+
+const publicEventMatch = url.pathname.match(
+  /^\/api\/public\/event\/matches\/([0-9]+)$/
+);
+
+if (publicEventMatch && request.method === "GET") {
+  try {
+    const settings = await env.DB.prepare(
+      "SELECT published FROM event_settings WHERE id = 1"
+    ).first();
+
+    if (!settings || settings.published !== 1) {
+      return json({
+        success: false,
+        message: "Event belum dipublikasikan"
+      }, 404);
+    }
+
+    const detail = await loadEventMatchDetail(
+      env,
+      Number(publicEventMatch[1])
+    );
+
+    if (!detail) {
+      return json({
+        success: false,
+        message: "Pertandingan tidak ditemukan"
+      }, 404);
+    }
+
+    return json({ success: true, ...detail });
+  } catch (error) {
+    console.error("PUBLIC EVENT MATCH ERROR:", error?.stack || error?.message || error);
+    return json({
+      success: false,
+      message: "Gagal memuat detail pertandingan"
     }, 500);
   }
 }

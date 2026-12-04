@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/tokens.css">
   <link rel="stylesheet" href="/styles/base.css">
-  <link rel="stylesheet" href="/styles/admin.css">
+  <link rel="stylesheet" href="/styles/admin.css?v=20261204c">
   <script>document.documentElement.classList.add("js")</script>
 </head>
 
@@ -253,6 +253,118 @@
       <div class="message" id="matchesMessage"></div>
     </section>
 
+    <section class="content" id="matchDetailSection" hidden>
+      <div class="content-header">
+        <h2>Detail Pertandingan</h2>
+        <span class="status" id="matchDetailStatus">PILIH PERTANDINGAN</span>
+      </div>
+      <p>Isi hasil per game, statistik pemain, dan Man of the Match. Skor seri dihitung otomatis.</p>
+
+      <div id="matchDetailEmpty" class="hint">
+        Pilih pertandingan lewat tombol <strong>Detail</strong> pada tabel Jadwal &amp; Skor.
+      </div>
+
+      <div id="matchDetailEditor" hidden>
+        <h3 id="matchDetailTitle"></h3>
+        <p id="matchDetailMeta" class="hint"></p>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="detailTeam1">Tim 1</label>
+            <select id="detailTeam1"></select>
+          </div>
+          <div class="field">
+            <label for="detailTeam2">Tim 2</label>
+            <select id="detailTeam2"></select>
+          </div>
+          <div class="field">
+            <label for="detailStage">Babak</label>
+            <select id="detailStage">
+              <option value="group">Babak Grup</option>
+              <option value="round_of_16">Babak 16 Besar</option>
+              <option value="quarterfinal">Perempat Final</option>
+              <option value="semifinal">Semi Final</option>
+              <option value="final">Final</option>
+            </select>
+          </div>
+          <div class="field" id="detailGroupField">
+            <label for="detailGroup">Grup</label>
+            <select id="detailGroup">
+              <option value="A">Grup A</option><option value="B">Grup B</option>
+              <option value="C">Grup C</option><option value="D">Grup D</option>
+              <option value="E">Grup E</option><option value="F">Grup F</option>
+              <option value="G">Grup G</option><option value="H">Grup H</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="detailBestOf">Format</label>
+            <select id="detailBestOf">
+              <option value="1">BO1</option>
+              <option value="3">BO3</option>
+              <option value="5">BO5</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="detailScheduled">Tanggal/Jam WIB</label>
+            <input type="datetime-local" id="detailScheduled">
+          </div>
+          <div class="field">
+            <label for="detailStatus">Status</label>
+            <select id="detailStatus">
+              <option value="not_started">Belum dimulai</option>
+              <option value="ongoing">Berlangsung</option>
+              <option value="finished">Selesai</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="detailYoutube">Link YouTube</label>
+            <input type="text" id="detailYoutube" maxlength="300" placeholder="https://youtube.com/live/...">
+          </div>
+          <div class="field">
+            <label for="detailTiktok">Link TikTok</label>
+            <input type="text" id="detailTiktok" maxlength="300" placeholder="https://tiktok.com/@clanusa">
+          </div>
+        </div>
+
+        <h3>Game / Map</h3>
+        <p class="hint">Isi pemenang game dan map. Game yang belum dimainkan boleh dikosongkan.</p>
+        <div id="detailGames" class="match-games"></div>
+
+        <h3>Statistik Pemain</h3>
+        <div class="detail-game-tabs" id="detailGameTabs"></div>
+        <div id="detailStats" class="detail-stats"></div>
+
+        <h3>Man of the Match</h3>
+        <div class="form-grid">
+          <div class="field">
+            <label for="detailMotmPlayer">Pemain</label>
+            <select id="detailMotmPlayer"></select>
+          </div>
+          <div class="field">
+            <label for="detailMotmReason">Alasan</label>
+            <select id="detailMotmReason">
+              <option value="">Pilih alasan</option>
+              <option value="Most Kill">Most Kill</option>
+              <option value="Clutch Player">Clutch Player</option>
+              <option value="Expert Rescue">Expert Rescue</option>
+              <option value="The Overlord">The Overlord</option>
+              <option value="__custom">Alasan lain...</option>
+            </select>
+          </div>
+          <div class="field" id="detailMotmCustomField" hidden>
+            <label for="detailMotmCustom">Alasan Lain</label>
+            <input type="text" id="detailMotmCustom" maxlength="80" placeholder="Tulis alasan Man of the Match">
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" id="saveMatchDetailBtn">Simpan Detail</button>
+          <button type="button" class="secondary" id="closeMatchDetailBtn">Tutup</button>
+        </div>
+        <div class="message" id="matchDetailMessage"></div>
+      </div>
+    </section>
+
     <section class="content">
       <div class="content-header">
         <h2>Peringkat Grup</h2>
@@ -272,7 +384,7 @@
 </div>
 
 <script src="/script/admin-nav.js"></script>
-<script src="/script/event-admin.js"></script>
+<script src="/script/event-admin.js?v=20261204c"></script>
 <script src="/script/reveal.js"></script>
 
 </body>
